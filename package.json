@@ -1,0 +1,25 @@
+{
+  "name": "stempeed",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Independent enterprise framework built with TypeScript and web standards.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "tsc -b --pretty false",
+    "clean": "tsc -b --clean",
+    "test": "npm run build && node --test tests/core.test.mjs tests/data.test.mjs tests/policy.test.mjs tests/server.test.mjs",
+    "guard": "node scripts/check-policy.mjs",
+    "check": "npm run guard && npm test",
+    "dev": "npm run build && node scripts/serve.mjs"
+  },
+  "devDependencies": {
+    "typescript": "5.8.3"
+  }
+}

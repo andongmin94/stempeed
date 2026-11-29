@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stempeed · Dataset Workbench</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/examples/workbench/dist/main.js"></script>
+</head>
+<body>
+  <header><a href="/" class="brand">stempeed<span> / workbench</span></a><span class="badge">PRE-ALPHA · 0.0.0</span></header>
+  <main>
+    <p class="eyebrow">INDEPENDENT ENTERPRISE FRAMEWORK</p>
+    <h1>업무 데이터의 시작점.</h1>
+    <p class="intro">TypeScript와 웹 표준으로 만드는 독립적인 업무 개발 프레임워크.<br>첫 번째 검증 대상은 화면의 화려함보다 데이터 변경의 정확성입니다.</p>
+    <section aria-labelledby="heading">
+      <div class="section-head"><div><h2 id="heading">Dataset Workbench</h2><p id="summary" role="status" aria-live="polite"></p></div>
+      <div class="actions"><button id="add" type="button">행 추가</button><button id="reject" type="button">변경 취소</button><button id="accept" class="primary" type="button">로컬 확정</button></div></div>
+      <div class="table-scroll"><table><caption class="sr-only">가상 구성원 데이터 편집</caption><thead><tr><th scope="col">코드</th><th scope="col">이름</th><th scope="col">부서</th><th scope="col">상태</th><th scope="col">작업</th></tr></thead><tbody id="rows"></tbody></table></div>
+      <p class="notice">실제 인사정보가 아닌 가상 데이터입니다. ‘로컬 확정’은 현재 메모리의 원본 기준만 바꾸며, 서버 저장은 하지 않습니다. 새로고침하면 초기화됩니다.</p>
+    </section>
+    <section aria-labelledby="delta-heading"><div class="section-head"><h2 id="delta-heading">변경 내역</h2><span class="badge">ORIGINAL → CURRENT</span></div><pre id="changes" aria-label="변경 내역 JSON"></pre></section>
+    <footer>자체 Dataset · 브라우저 네이티브 DOM · 외부 런타임 의존성 없음<br>완성형 Grid, Nexacro 호환 및 eGovFrame 연동은 아직 구현되지 않았습니다.</footer>
+  </main>
+</body>
+</html>
