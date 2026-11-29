@@ -1,6 +1,6 @@
 # 초기 검증 기록
 
-범위: 이 문서와 함께 도입된 S0 소스. 날짜: 2026-11-29.
+범위: 초기 구현 커밋 `e8e698a63252e60f848dc8a9a3bd1beba54910b1`. 날짜: 2026-11-29.
 
 ## 실행 결과
 
@@ -14,11 +14,17 @@
 | 로컬 HTTP 라우트/보안 헤더 | 통과 | Node test + fetch, 허용 경로/405/HEAD 검사 |
 | 실제 URL 브라우저 E2E | 미검증 | 환경 정책이 loopback 브라우저 탐색을 차단 |
 | Windows 실물 한글 IME | 미검증 | 합성 composition 이벤트는 실기기 대체가 아님 |
-| GitHub 원격 CI | 별도 확인 | 파일 정의와 실행 성공은 별개, Actions에서 커밋 기준 확인 |
+| GitHub Ubuntu CI | 통과 | 초기 구현 커밋, npm ci --ignore-scripts 및 npm run check 성공 |
+| GitHub Windows CI | 통과 | 초기 구현 커밋, npm ci --ignore-scripts 및 npm run check 성공 |
 
-설치 환경은 npm 외부 DNS 조회가 차단되어 있었다. 로컬 검사는 사전 설치된 정확한 TypeScript 5.8.3을
-사용했다. 잠금 파일의 배포 URL/무결성은 npm 공식 메타데이터로 확인했지만,
-이 환경에서 깨끗한 `npm ci` 다운로드 성공을 주장하지 않는다.
+원격 검증 근거: [GitHub Actions 실행 #1](https://github.com/andongmin94/stempeed/actions/runs/46244657072).
+Ubuntu 작업 `141288947806`, Windows 작업 `141288948068` 모두 success를 확인했다.
+이 결과는 위 초기 구현 커밋의 검증이며, 이후 변경된 커밋은 해당 Actions 결과를 다시 확인해야 한다.
+Windows CI 통과는 Windows에서 실제 브라우저와 한글 입력기를 검증했다는 뜻이 아니다.
+
+로컬 작업 환경은 npm 외부 DNS 조회가 차단되어 사전 설치된 정확한 TypeScript 5.8.3을 사용했다.
+잠금 파일의 배포 URL/무결성은 npm 공식 메타데이터로 확인했다.
+깨끗한 npm 설치는 로컬 환경이 아니라 위 GitHub 호스팅 CI의 두 운영체제에서 성공을 확인했다.
 
 브라우저 점검은 네트워크 제한을 해제하지 않고 컴파일된 모듈을 메모리 문서에 주입해 수행했다.
 따라서 DOM 로직 검증이며 HTTP 모듈 로딩·실제 CSP 조합 검증을 대신하지 않는다.
