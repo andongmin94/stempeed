@@ -14,7 +14,7 @@
   "scripts": {
     "build": "tsc -b --pretty false",
     "clean": "tsc -b --clean",
-    "test": "npm run build && node --test tests/core.test.mjs tests/data.test.mjs tests/schema.test.mjs tests/policy.test.mjs tests/server.test.mjs",
+    "test": "npm run build && node --test tests/core.test.mjs tests/data.test.mjs tests/schema.test.mjs tests/text-draft.test.mjs tests/policy.test.mjs tests/server.test.mjs",
     "guard": "node scripts/check-policy.mjs",
     "check": "npm run guard && npm test",
     "dev": "npm run build && node scripts/serve.mjs"

@@ -5,17 +5,17 @@
 TypeScript와 웹 표준으로 만드는 독립적인 오픈소스 엔터프라이즈 프레임워크.
 기존 업무 시스템의 점진적 전환을 지향하며, React·Vue·Effect UI의 포크나 래퍼가 아닙니다.
 
-> **Pre-alpha / 0.0.0.** 현재는 첫 번째 기반 구현입니다. 상용 사용, Nexacro 호환,
-> eGovFrame 연동, 대용량 Grid 또는 접근성 인증이 완료된 제품이 아닙니다.
+> **Pre-alpha / 0.0.0.** 상용 사용, Nexacro 호환, eGovFrame 연동, 대용량 Grid 또는
+> 접근성 인증이 완료된 제품이 아닙니다. S1 스키마 공개 API는 PR #3에서 검토 중입니다.
 
 ## 지금 실행되는 것
 
-- `@stempeed/data`: 타입이 지정된 스칼라 행, 원본 보존, 추가·수정·삭제 추적, 로컬 확정·취소, 구독.
+- `@stempeed/data`: 스칼라 행, 원본 보존, 추가·수정·삭제 추적, 로컬 확정·취소, 구독, 선택적 열 스키마와 외부 입력 검증.
 - `@stempeed/core`: 리소스를 역순으로 한 번씩 해제하는 `Scope`.
-- `examples/workbench`: 가상 구성원 정보를 편집하는 네이티브 DOM 데모. 서버나 개인정보는 사용하지 않습니다.
-- strict TypeScript 빌드, API 타입 검사, Node 테스트, 의존성 정책 검사, Ubuntu/Windows CI 정의.
+- `examples/workbench`: 가상 구성원 편집, 이름/부서 입력 검증, 초안 보존, 오류 설명, 키보드 취소/반영.
+- strict TypeScript 빌드, API 타입 검사, Node 테스트, 의존성 정책 검사, Ubuntu/Windows CI.
 
-런타임 패키지의 외부 의존성은 없습니다. 개발 도구인 TypeScript는 별도이며,
+런타임 패키지의 외부 의존성은 없습니다. TypeScript는 개발 도구이며,
 현재 패키지는 `private: true`로 npm 게시를 막아 둔 상태입니다. npm 스코프 확보를 뜻하지 않습니다.
 
 ## 시작
@@ -25,6 +25,8 @@ Node.js 22.x와 npm을 준비합니다.
 ```sh
 git clone https://github.com/andongmin94/stempeed.git
 cd stempeed
+# S1 검토 중 기능을 실행하려면 해당 PR 브랜치를 사용합니다.
+git switch work/dataset-schema-20261129
 npm ci --ignore-scripts
 npm run check
 npm run dev
@@ -34,8 +36,17 @@ npm run dev
 `npm run dev`는 빌드 후 개발 서버를 시작하며 자동 갱신 기능은 없습니다.
 코드를 수정한 뒤 `npm run build`를 실행하고 브라우저를 새로고침합니다.
 
-데모의 **로컬 확정은 서버 저장이 아닙니다.** 변경분을 현재 메모리의 새 원본으로 삼을 뿐이며,
-새로고침하면 가상 초기 데이터로 돌아갑니다.
+입력 중인 문자열은 화면의 초안입니다. **Enter 또는 다른 칸으로 이동**하면 검증 후 Dataset에 반영합니다.
+오류가 있으면 입력을 보존하고 설명을 표시하며, **Escape**는 해당 칸의 초안을 취소합니다.
+**변경 취소**는 모든 미확정 변경을 원본으로 되돌립니다. 이름/부서는 1~40 UTF-16 코드 단위이며 자동 trim은 하지 않습니다.
+
+**로컬 확정은 서버 저장이 아닙니다.** 변경분을 현재 메모리의 새 원본으로 삼을 뿐이며,
+새로고침하면 가상 초기 데이터로 돌아갑니다. 오류 초안이나 문자 조합 중에는 확정할 수 없습니다.
+
+브라우저 DOM 회귀 검사는 `/tests/workbench.html`에서 실행할 수 있습니다.
+`npm run check`는 Node/타입/HTTP 검사이며 이 브라우저 검사를 자동 실행하지 않습니다.
+실제 URL·실물 Windows 한글 IME·스크린리더 검증은 아직 완료되지 않았습니다.
+상세 결과와 환경 차이는 [Workbench 검증 기록](docs/verification/S1-workbench.md)을 확인하세요.
 
 ## 방향과 범위
 
@@ -45,7 +56,7 @@ Nexacro 점진적 도입용 Bridge와 Spring/eGovFrame 연동은 코어 바깥 �
 Effect UI와 Vercel UI SDK는 연구 대상이며 현재 소스가 이식되거나 의존성으로 포함되지 않았습니다.
 
 [개발 헌법](docs/CONSTITUTION.md) · [아키텍처](docs/ARCHITECTURE.md) ·
-[API 계약](docs/API.md) · [로드맵](docs/ROADMAP.md) · [검증 기록](docs/VERIFICATION.md)
+[API 계약](docs/API.md) · [로드맵](docs/ROADMAP.md) · [초기 검증 기록](docs/VERIFICATION.md)
 
 ## 다음 개발자·AI 세션
 

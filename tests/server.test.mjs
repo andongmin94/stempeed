@@ -24,7 +24,7 @@ test('all browser module imports resolve through the explicit allowlist', async 
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   context.after(() => new Promise(resolve => { server.closeAllConnections(); server.close(resolve); }));
   const base = `http://127.0.0.1:${server.address().port}`;
-  const pending = [new URL('/examples/workbench/dist/main.js', base).href];
+  const pending = ['/examples/workbench/dist/main.js', '/tests/browser/entry.mjs'].map(path => new URL(path, base).href);
   const visited = new Set();
   while (pending.length) {
     const url = pending.pop();
@@ -39,7 +39,12 @@ test('all browser module imports resolve through the explicit allowlist', async 
       pending.push(new URL(match[1], url).href);
     }
   }
-  assert.ok(visited.has(new URL('/packages/data/dist/schema.js', base).href));
+  for (const path of ['/packages/data/dist/schema.js', '/examples/workbench/dist/text-draft.js', '/examples/workbench/dist/workbench.js', '/tests/browser/workbench.mjs']) {
+    assert.ok(visited.has(new URL(path, base).href), path);
+  }
+  const checks = await fetch(base + '/tests/workbench.html');
+  assert.equal(checks.status, 200); assert.match(await checks.text(), /tests\/browser\/entry.mjs/);
+  assert.match(checks.headers.get('content-security-policy'), /script-src 'self'/);
   for (const path of ['/packages/data/src/schema.ts', '/packages/data/dist/schema.d.ts', '/packages/data/dist/schema.js.map']) {
     assert.equal((await fetch(base + path)).status, 404, path);
   }

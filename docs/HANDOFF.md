@@ -1,34 +1,37 @@
 # 다음 세션 인계
 
 ## 시작
-`AGENTS.md` → `CONSTITUTION.md` → `ARCHITECTURE.md` → `API.md` → `PROGRESS.md` → ADR-0003 순서로 읽는다.
-현재 브랜치·커밋·열린 PR·작업 트리를 확인한다. S1 기능 브랜치와 main을 혼동하거나 중복 구현하지 않는다.
-`npm ci --ignore-scripts && npm run check`를 실행한다. 원격 CI는 해당 PR/SHA의 Checks를 확인한다.
+AGENTS.md → CONSTITUTION.md → ARCHITECTURE.md → API.md → PROGRESS.md → ADR-0003/0004를 읽는다.
+현재 브랜치/커밋/작업 트리와 PR #3을 확인한다. main의 S0와 기능 브랜치의 S1을 혼동하지 않는다.
+`npm ci --ignore-scripts && npm run check`를 실행하고 해당 SHA의 CI 결과를 확인한다.
+ADR-0003은 여전히 공개 API 검토 제안이다. 세부 API 승인을 임의로 기록하거나 자동 병합하지 않는다.
 
-## 이번 단위
-선택적 열 스키마, defineSchema/InferSchema, parse/parseRows/parsePatch, 구조화된 검증 오류를 구현했다.
-Dataset 생성·삽입·수정·교체에 선택적으로 적용한다. 기존 호출과 단일 업무 상태 소유권은 유지한다.
-기존 44개 테스트를 보존한 채 전체 97개 로컬 검사 및 타입 계약이 통과했다.
-정확한 방법·환경 제약은 `verification/S1-schema.md`에 있다. 외부 런타임 의존성 및 타 프로젝트 코드 이식은 없다.
-ADR-0003은 검토 제안이다. PR의 공개 API 검토 상태를 임의로 승인 완료로 바꾸지 않는다.
+## 완료한 후속 단위
+Workbench에 스키마 검증과 입력 초안을 연결했다. TextDraft/members/workbench는 예제 내부 모듈이며
+새로운 공개 프레임워크 API나 별도 업무 저장소가 아니다. core/data 소스는 이번에 바꾸지 않았다.
+입력은 초안, Enter/blur는 검사 후 반영, Escape는 칸 초안 취소, 변경 취소는 전체 기준 복구다.
+오류 초안만 존재할 때도 취소 가능하다. 조합 중에는 커밋/전체 명령을 보류한다.
+오류 칸으로 포커스를 이동해도 다른 초안을 부수적으로 반영하지 않도록 회귀 검사를 추가했다.
 
-## 남은 검증
-실제 URL 브라우저 탐색은 Chromium 관리 정책의 ERR_BLOCKED_BY_ADMINISTRATOR로 다시 차단되었다.
-정책을 변경하거나 주소를 바꿔 우회하지 않았다. Node HTTP 모듈 그래프 검사는 통과했지만 E2E와 다르다.
-정상 개발 환경의 실제 브라우저 실행 및 Windows 한글 IME는 이슈 #1/VERIFICATION.md를 따른다.
+## 검증 기록
+기준 97개 → 현재 119개 Node 검사 통과. 메모리 Chromium DOM 검사 27개 통과.
+Enter/Tab/Escape·오류 후 포커스 이동·전체 취소와 390px 레이아웃을 추가 확인했다.
+환경/명령/실제 URL과 메모리 로딩의 차이는 `verification/S1-workbench.md`에 있다.
+브라우저 관리 정책의 ERR_BLOCKED_BY_ADMINISTRATOR를 우회하지 않았다. 실제 URL과 실물 Windows IME는
+여전히 이슈 #1의 미완료 영역이다. `/tests/workbench.html`에서 같은 27개 DOM 검사를 재실행할 수 있다.
 
 ## 다음 한정된 구현 후보
-**Workbench 한 화면에 스키마 오류 표시와 편집 초안 처리**를 연결한다.
-기존 화면을 스키마로 바꾸기 전에 빈 입력·한글 조합 중 문자열·실패한 편집의 초안을 어디에 둘지 정한다.
-확정된 업무 값은 Dataset에만 두고, 입력 중 문자열·검증 메시지는 UI 지역 상태로 유지한다.
-실패 시 원본 값·포커스 보존, aria-invalid/설명 연결, 오류 해제, Enter/Tab/취소 동작을 브라우저에서 검증한다.
-렌더러·대용량 Grid·Transaction·IDE를 동시에 확장하지 않는다.
+실제 URL 브라우저 CI를 재현 가능하게 만드는 테스트 도구 경계를 먼저 검토한다.
+현재 브라우저 검사는 저장소에 있지만 `npm run check`는 Node/타입/HTTP 검사만 수행한다.
+CI에서 browser suite가 자동 실행된 것처럼 보고하지 않는다. 실물 IME는 브라우저 자동화와 별개다.
+그 이후에는 업무 데이터의 숫자/nullable 입력 편집 계약 하나만 설계해 기존 TextDraft와 비교한다.
+여러 새 UI 체계를 추가하거나 Grid/Transaction/IDE를 동시에 만들지 않는다.
 
 ## 주의
-- nullable은 열 생략 허용이 아니다. default는 완전한 행의 누락 키에만 적용하며 patch에는 미적용이다.
-- integer는 안전 정수만 허용한다. decimal·날짜 형식·교차 열·비동기 validator는 미지원이다.
-- DatasetValidationError.committed=false와 DatasetNotificationError.committed=true를 구분한다.
-- acceptChanges는 서버 저장이 아니며 저장 중 재편집을 합치는 계약도 아직 없다.
-- Dataset ID는 인스턴스 로컬이며 DB 키가 아니다.
-- 새 런타임 모듈을 만들면 개발 서버 allowlist와 HTTP 모듈 그래프 검사를 함께 확인한다.
-- npm 게시·운영 적용·공식 채택·성능 인증을 주장하지 않는다.
+- 문자열 길이는 UTF-16 기준, 공백 자동 제거·금액 소수·날짜·enum·교차 열 검증은 아직 없다.
+- TextDraft는 미반영 값만 가진다. 업무 값/원본은 Dataset에서 읽는다.
+- 정상 사용자 blur는 즉시 Dataset에 반영하므로 전체 폼의 원자적 일괄 반영이라고 부르지 않는다.
+- notification 오류는 이미 변경된 상태다. 같은 입력/삽입을 자동 재시도하지 않는다.
+- acceptChanges는 서버 저장이 아니고 서버 경쟁 응답/부분 승인 계약도 아직 없다.
+- 새 모듈은 루프백 개발 서버 allowlist와 HTTP import 그래프 검사에 포함해야 한다.
+- 무의존성·테스트 통과를 상용 품질/접근성 인증/대용량 성능으로 표현하지 않는다.

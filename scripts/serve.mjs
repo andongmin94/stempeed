@@ -6,9 +6,15 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const routes = new Map([
+  ['/tests/workbench.html', ['tests/browser/workbench.html', 'text/html; charset=utf-8']],
+  ['/tests/browser/entry.mjs', ['tests/browser/entry.mjs', 'text/javascript; charset=utf-8']],
+  ['/tests/browser/workbench.mjs', ['tests/browser/workbench.mjs', 'text/javascript; charset=utf-8']],
   ['/', ['examples/workbench/index.html', 'text/html; charset=utf-8']],
   ['/styles.css', ['examples/workbench/styles.css', 'text/css; charset=utf-8']],
   ['/examples/workbench/dist/main.js', ['examples/workbench/dist/main.js', 'text/javascript; charset=utf-8']],
+  ['/examples/workbench/dist/workbench.js', ['examples/workbench/dist/workbench.js', 'text/javascript; charset=utf-8']],
+  ['/examples/workbench/dist/members.js', ['examples/workbench/dist/members.js', 'text/javascript; charset=utf-8']],
+  ['/examples/workbench/dist/text-draft.js', ['examples/workbench/dist/text-draft.js', 'text/javascript; charset=utf-8']],
   ['/packages/core/dist/index.js', ['packages/core/dist/index.js', 'text/javascript; charset=utf-8']],
   ['/packages/data/dist/index.js', ['packages/data/dist/index.js', 'text/javascript; charset=utf-8']],
   ['/packages/data/dist/schema.js', ['packages/data/dist/schema.js', 'text/javascript; charset=utf-8']],
