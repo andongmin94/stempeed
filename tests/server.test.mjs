@@ -18,3 +18,29 @@ test('development server serves only the allowlist and refuses writes', async co
   assert.equal(await (await fetch(base, { method: 'HEAD' })).text(), '');
   assert.equal((await fetch(base + '/packages/data/dist/index.js')).status, 200);
 });
+
+test('all browser module imports resolve through the explicit allowlist', async context => {
+  const server = createDevServer();
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  context.after(() => new Promise(resolve => { server.closeAllConnections(); server.close(resolve); }));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const pending = [new URL('/examples/workbench/dist/main.js', base).href];
+  const visited = new Set();
+  while (pending.length) {
+    const url = pending.pop();
+    if (visited.has(url)) continue;
+    visited.add(url);
+    const response = await fetch(url);
+    assert.equal(response.status, 200, url);
+    assert.match(response.headers.get('content-type'), /text\/javascript/);
+    const source = await response.text();
+    for (const match of source.matchAll(/(?:from\s+|import\s*)['"]([^'"]+)['"]/g)) {
+      assert.ok(match[1].startsWith('.'), 'runtime imports stay relative');
+      pending.push(new URL(match[1], url).href);
+    }
+  }
+  assert.ok(visited.has(new URL('/packages/data/dist/schema.js', base).href));
+  for (const path of ['/packages/data/src/schema.ts', '/packages/data/dist/schema.d.ts', '/packages/data/dist/schema.js.map']) {
+    assert.equal((await fetch(base + path)).status, 404, path);
+  }
+});

@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-export type CellValue = string | number | boolean | null;
+import { Schema } from './schema.js';
+import type { CellValue } from './schema.js';
+export { defineSchema, DatasetValidationError } from './schema.js';
+export type { CellValue, ColumnDefinition, ColumnDefinitions, InferSchema, Schema, ValidationCode, ValidationIssue } from './schema.js';
+export interface DatasetOptions<T extends { [K in keyof T]: CellValue }> {
+  readonly schema?: Schema<T>;
+}
 export type RowState = 'clean' | 'inserted' | 'updated';
 export interface Row<T> {
   readonly id: string;
@@ -56,8 +62,13 @@ export class Dataset<T extends { [K in keyof T]: CellValue }> {
   #notifying = false;
   #nextId = 0;
   #revision = 0;
+  readonly #schema: Schema<T> | undefined;
 
-  constructor(rows: readonly T[] = []) { this.#load(rows); }
+  constructor(rows: readonly T[] = [], options: DatasetOptions<T> = {}) {
+    this.#schema = options.schema;
+    if (this.#schema !== undefined && !(this.#schema instanceof Schema)) throw new TypeError('Use defineSchema to create a schema');
+    this.#load(rows);
+  }
 
   get size(): number { return this.#rows.size; }
   get revision(): number { return this.#revision; }
@@ -82,7 +93,7 @@ export class Dataset<T extends { [K in keyof T]: CellValue }> {
 
   insert(values: T): string {
     this.#assertWritable();
-    const snapshot = copy(values);
+    const snapshot = this.#schema ? this.#schema.parse(values) : copy(values);
     const id = `r${++this.#nextId}`;
     this.#rows.set(id, snapshot);
     this.#notify();
@@ -92,7 +103,7 @@ export class Dataset<T extends { [K in keyof T]: CellValue }> {
   update(id: string, patch: Partial<T>): void {
     this.#assertWritable();
     const previous = this.#require(id);
-    const validated = copy(patch);
+    const validated = this.#schema ? this.#schema.parsePatch(patch) : copy(patch);
     for (const key of Object.keys(validated)) {
       if (!Object.hasOwn(previous, key)) throw new TypeError(`Unknown column: ${key}`);
     }
@@ -166,7 +177,7 @@ export class Dataset<T extends { [K in keyof T]: CellValue }> {
   }
   #load(rows: readonly T[]): void {
     if (!Array.isArray(rows)) throw new TypeError('Rows must be an array');
-    const validated = Array.from(rows, row => copy(row));
+    const validated = this.#schema ? this.#schema.parseRows(rows) : Array.from(rows, row => copy(row));
     const next = new Map<string, Readonly<T>>();
     for (const row of validated) next.set(`r${++this.#nextId}`, row);
     this.#rows = next;

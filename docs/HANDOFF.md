@@ -1,29 +1,34 @@
 # 다음 세션 인계
 
 ## 시작
-`AGENTS.md` → `CONSTITUTION.md` → `ARCHITECTURE.md` → `API.md` → `PROGRESS.md` 순서로 읽는다.
-현재 브랜치/커밋과 작업 트리를 먼저 확인하고 `npm ci --ignore-scripts && npm run check`를 실행한다.
-대화에서 제안된 미래 기능을 이미 구현된 것으로 취급하지 않는다.
+`AGENTS.md` → `CONSTITUTION.md` → `ARCHITECTURE.md` → `API.md` → `PROGRESS.md` → ADR-0003 순서로 읽는다.
+현재 브랜치·커밋·열린 PR·작업 트리를 확인한다. S1 기능 브랜치와 main을 혼동하거나 중복 구현하지 않는다.
+`npm ci --ignore-scripts && npm run check`를 실행한다. 원격 CI는 해당 PR/SHA의 Checks를 확인한다.
 
-## 완료한 단위
-독립 TS 소스, Scope, 스칼라 Dataset, 메모리 편집 예제, 문서/ADR, 자동 검사.
-로컬 Node 테스트 44개 통과. Chromium 메모리상 DOM 점검 16개 통과.
-자세한 환경 차이는 `VERIFICATION.md` 참조. 외부 UI 코드 이식은 없다.
+## 이번 단위
+선택적 열 스키마, defineSchema/InferSchema, parse/parseRows/parsePatch, 구조화된 검증 오류를 구현했다.
+Dataset 생성·삽입·수정·교체에 선택적으로 적용한다. 기존 호출과 단일 업무 상태 소유권은 유지한다.
+기존 44개 테스트를 보존한 채 전체 97개 로컬 검사 및 타입 계약이 통과했다.
+정확한 방법·환경 제약은 `verification/S1-schema.md`에 있다. 외부 런타임 의존성 및 타 프로젝트 코드 이식은 없다.
+ADR-0003은 검토 제안이다. PR의 공개 API 검토 상태를 임의로 승인 완료로 바꾸지 않는다.
 
-## 가장 먼저 할 일
-1. 현재 커밋의 GitHub Actions Ubuntu/Windows 결과를 확인한다. 실패하면 구현 확장보다 재현/수정부터 한다.
-2. 일반 개발 환경에서 `npm run dev`의 실제 URL을 열어 모듈 로딩·CSP·편집 흐름을 한 번에 검증한다.
-3. Windows Edge/Chrome에서 실제 한글 IME 입력·삭제·Tab 이동·Enter·포커스 복구를 확인하고 기록한다.
+## 남은 검증
+실제 URL 브라우저 탐색은 Chromium 관리 정책의 ERR_BLOCKED_BY_ADMINISTRATOR로 다시 차단되었다.
+정책을 변경하거나 주소를 바꿔 우회하지 않았다. Node HTTP 모듈 그래프 검사는 통과했지만 E2E와 다르다.
+정상 개발 환경의 실제 브라우저 실행 및 Windows 한글 IME는 이슈 #1/VERIFICATION.md를 따른다.
 
-## 그 다음 단일 구현 범위
-**Dataset 열 스키마와 입력 검증 계약**을 ADR로 설계한다. 열 타입/nullability/default/검증 오류,
-전체 로드의 원자성, 알 수 없는 열, 금액·날짜 정책을 정하고 테스트부터 추가한다.
-이때 generic store/renderer/Grid/네트워크 저장/IDE를 동시에 만들지 않는다.
+## 다음 한정된 구현 후보
+**Workbench 한 화면에 스키마 오류 표시와 편집 초안 처리**를 연결한다.
+기존 화면을 스키마로 바꾸기 전에 빈 입력·한글 조합 중 문자열·실패한 편집의 초안을 어디에 둘지 정한다.
+확정된 업무 값은 Dataset에만 두고, 입력 중 문자열·검증 메시지는 UI 지역 상태로 유지한다.
+실패 시 원본 값·포커스 보존, aria-invalid/설명 연결, 오류 해제, Enter/Tab/취소 동작을 브라우저에서 검증한다.
+렌더러·대용량 Grid·Transaction·IDE를 동시에 확장하지 않는다.
 
-## 주의할 함정
-- `acceptChanges()`는 서버 저장이 아니다. 비동기 저장 응답 뒤 무조건 호출하지 않는다.
-- Dataset의 행 ID는 인스턴스 로컬이며 DB 키가 아니다.
-- `DatasetNotificationError.committed === true`: 실패했다고 같은 변경을 재시도하지 않는다.
-- 예제 표는 엔터프라이즈 Grid가 아니다. 현재 UI 기능을 따로 출시하지 않는다.
-- 잠금 파일이 있어도 네트워크 차단 환경의 npm 설치까지 성공한 것은 아니다.
-- `@stempeed/*`는 미게시 로컬 패키지 이름이며 스코프 확보 여부와 무관하다.
+## 주의
+- nullable은 열 생략 허용이 아니다. default는 완전한 행의 누락 키에만 적용하며 patch에는 미적용이다.
+- integer는 안전 정수만 허용한다. decimal·날짜 형식·교차 열·비동기 validator는 미지원이다.
+- DatasetValidationError.committed=false와 DatasetNotificationError.committed=true를 구분한다.
+- acceptChanges는 서버 저장이 아니며 저장 중 재편집을 합치는 계약도 아직 없다.
+- Dataset ID는 인스턴스 로컬이며 DB 키가 아니다.
+- 새 런타임 모듈을 만들면 개발 서버 allowlist와 HTTP 모듈 그래프 검사를 함께 확인한다.
+- npm 게시·운영 적용·공식 채택·성능 인증을 주장하지 않는다.

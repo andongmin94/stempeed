@@ -11,6 +11,7 @@ const routes = new Map([
   ['/examples/workbench/dist/main.js', ['examples/workbench/dist/main.js', 'text/javascript; charset=utf-8']],
   ['/packages/core/dist/index.js', ['packages/core/dist/index.js', 'text/javascript; charset=utf-8']],
   ['/packages/data/dist/index.js', ['packages/data/dist/index.js', 'text/javascript; charset=utf-8']],
+  ['/packages/data/dist/schema.js', ['packages/data/dist/schema.js', 'text/javascript; charset=utf-8']],
 ]);
 
 /** Loopback-only development server. Not a production server or Nexacro host. */
