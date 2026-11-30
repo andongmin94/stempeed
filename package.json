@@ -14,10 +14,12 @@
   "scripts": {
     "build": "tsc -b --pretty false",
     "clean": "tsc -b --clean",
-    "test": "npm run build && node --test tests/core.test.mjs tests/data.test.mjs tests/schema.test.mjs tests/text-draft.test.mjs tests/policy.test.mjs tests/server.test.mjs",
+    "test": "npm run build && node --test tests/core.test.mjs tests/data.test.mjs tests/schema.test.mjs tests/text-draft.test.mjs tests/policy.test.mjs tests/server.test.mjs tests/egovframe.test.mjs tests/egov-proxy.test.mjs",
     "guard": "node scripts/check-policy.mjs",
     "check": "npm run guard && npm test",
-    "dev": "npm run build && node scripts/serve.mjs"
+    "dev": "npm run build && node scripts/serve.mjs",
+    "test:browser": "npm run build && node scripts/check-browser.mjs",
+    "test:egov": "npm run build && node scripts/egov-smoke.mjs"
   },
   "devDependencies": {
     "typescript": "5.8.3"

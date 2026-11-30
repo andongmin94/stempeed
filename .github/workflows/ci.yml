@@ -45,3 +45,80 @@ jobs:
           retention-days: 3
           if-no-files-found: error
           compression-level: 0
+  browser:
+    name: Browser HTTP regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Run stored suites at real HTTP URLs
+        shell: bash
+        run: |
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          test -n "$CHROME_BIN"
+          "$CHROME_BIN" --version
+          npm run test:browser
+  egov-read:
+    name: Pinned eGovFrame read integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Check out the exact reference backend, without modifying it
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: eGovFramework/egovframe-template-simple-backend
+          ref: 8194e04822d439e204f0a21f2d2840c7ec0ec807
+          path: .upstream/egov-backend
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: .upstream/egov-backend/pom.xml
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - name: Build reference application (its unit suite is not our integration claim)
+        working-directory: .upstream/egov-backend
+        run: mvn -B -DskipTests package
+      - name: Real HSQL-backed HTTP and browser read checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          export EGOV_JWT_SECRET="$(openssl rand -hex 32)"
+          export EGOV_CRYPTO_KEY="$(openssl rand -hex 24)"
+          export EGOV_BACKEND_URL=http://127.0.0.1:18080
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          test -n "$CHROME_BIN"
+          (cd .upstream/egov-backend && exec java -jar target/egovframe-boot-simple-backend-5.1.0.jar --server.address=127.0.0.1 --server.port=18080) > "$RUNNER_TEMP/egov-backend.log" 2>&1 &
+          backend_pid=$!
+          trap 'kill "$backend_pid" 2>/dev/null || true' EXIT
+          ready=0
+          for attempt in $(seq 1 60); do
+            if curl --max-time 2 --silent --fail "$EGOV_BACKEND_URL/board?bbsId=BBSMSTR_AAAAAAAAAAAA&pageIndex=1&searchCnd=0&searchWrd=" > /dev/null; then
+              ready=1; break
+            fi
+            if ! kill -0 "$backend_pid" 2>/dev/null; then break; fi
+            sleep 2
+          done
+          if [ "$ready" -ne 1 ]; then
+            echo 'Reference backend did not become ready; no fixture fallback.'
+            tail -100 "$RUNNER_TEMP/egov-backend.log"
+            exit 1
+          fi
+          npm run test:egov
+          node scripts/check-browser.mjs --live-egov

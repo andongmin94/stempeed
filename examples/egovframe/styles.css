@@ -1,0 +1,9 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+#board-search { padding: 0 24px; display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 12px; align-items: center; }
+#board-search input { min-width: 0; border-color: #cfd9df; }
+#board-search .actions { grid-column: 2; }
+#backend-revision { overflow-wrap: anywhere; }
+#board-status { min-height: 22px; font-weight: 600; }
+#board-count { font-variant-numeric: tabular-nums; }
+#articles td:nth-child(2) { max-width: 440px; overflow-wrap: anywhere; }
+@media (max-width: 600px) { #board-search { grid-template-columns: 1fr; } #board-search .actions { grid-column: 1; } }

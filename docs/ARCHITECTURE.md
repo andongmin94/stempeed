@@ -32,10 +32,18 @@ Scope는 이벤트 및 구독 해제 함수를 소유한다. 행 삭제 시 행 
 | UI / Grid | 입력, 접근성, 편집, 가상화, 레이아웃 | 별도 업무 데이터 저장소 |
 | Transaction | 취소, 요청 순서, 변경분 저장·응답 합치기 | 인증·권한의 클라이언트 단독 판정 |
 | Nexacro Bridge | 환경별 임베딩, 메시지, 세션 연동 | 호환 API를 일반 코어에 혼합 |
-| Spring/eGovFrame | 서버 샘플, API 계약·오류 규약 | Java를 브라우저 실행의 필수 의존성으로 지정 |
+| Spring/eGovFrame 전체 업무 | 로그인/저장·권한·API 계약·오류 규약 (조회는 아래 S2-read) | Java를 브라우저 실행의 필수 의존성으로 지정 |
 | IDE | IntelliJ 우선 편집·미리보기, VS Code 후속 | 별도 독립 Studio 전체 구축 |
 | AI/DevTools | 명시적 조회·명령·관찰 API | 개인정보 자동 외부 전송 |
 
 Bridge와 Transaction 구현 전 정확한 Nexacro 버전, NRE/WRE, 실제 문서상 지원 API,
 origin 정책, 세션/CSRF, 실패·취소·롤백 조건을 실증해야 한다.
 기존 백엔드 무수정·100% 변환·상용 Grid 수준의 성능은 현재 보장하지 않는다.
+
+## S2-read 추가 경계 (2026-11-30)
+
+`examples/egovframe/src/board.ts`는 pinned 공식 서버 DTO를 검증해 기존 Dataset로 투영하는 예제 어댑터다.
+`page.ts`는 읽기 화면, `BoardQuery`는 요청 세대와 취소, Dataset은 확정 업무 값을 소유한다.
+`/api/egov/board`는 `scripts/egov-proxy.mjs`의 개발 전용 GET allowlist다. 인증 헤더/쿠키를 전달하지 않는다.
+`integrations/egovframe/reference.json`에 서버 소스를 고정한다. Java는 참조 서버/CI 환경일 뿐 브라우저 코어 의존성이 아니다.
+일반 Transaction·로그인·저장·호환성인증을 완료한 경계가 아니다. 제품 목표와 관문은 PRODUCT/ACCEPTANCE를 따른다.

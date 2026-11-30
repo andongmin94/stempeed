@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stempeed · eGovFrame 연결 검증</title>
+  <link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/egovframe/styles.css">
+  <script type="module" src="/examples/egovframe/dist/main.js"></script>
+</head>
+<body>
+  <header><a href="/" class="brand">stempeed<span> / interoperability</span></a><span class="badge">PRE-ALPHA · READ ONLY</span></header>
+  <main id="egov-board">
+    <p class="eyebrow">FIRST REAL BACKEND BOUNDARY</p>
+    <h1>공공 업무와 연결하는 첫 화면.</h1>
+    <p class="intro">eGovFrame 공식 심플홈페이지 백엔드의 게시판 목록을 조회합니다.<br>가상 응답으로 성공을 대신하지 않습니다. 로그인·수정·저장은 아직 지원하지 않습니다.</p>
+    <section aria-labelledby="query-heading">
+      <div class="section-head"><h2 id="query-heading">게시물 목록 조회</h2><a href="/">입력 검증 예제</a></div>
+      <form id="board-search">
+        <label for="board-id">게시판 ID</label><input id="board-id" name="boardId" value="BBSMSTR_AAAAAAAAAAAA" required maxlength="64" pattern="[A-Za-z0-9_\-]+" aria-describedby="query-help">
+        <label for="keyword">제목 검색어</label><input id="keyword" name="keyword" maxlength="200" aria-describedby="query-help">
+        <div class="actions"><button class="primary" type="submit">조회</button><button id="cancel-query" type="button" disabled>조회 취소</button></div>
+      </form>
+      <p id="query-help" class="notice">페이지 이동은 마지막 성공한 검색 조건을 사용합니다. 오류·취소·늦은 응답은 이전 결과를 덮어쓰지 않습니다.</p>
+      <p id="board-status" class="notice" role="status" aria-live="polite">실제 백엔드를 실행하고 연결한 뒤 조회하세요. 미연결 상태에서는 오류를 표시합니다.</p>
+      <p id="board-count" class="notice">아직 조회하지 않았습니다.</p>
+      <div class="table-scroll"><table><caption class="sr-only">검증된 게시물 조회 결과</caption><thead><tr><th scope="col">번호</th><th scope="col">제목</th><th scope="col">작성자</th><th scope="col">등록시점</th><th scope="col">조회수</th></tr></thead><tbody id="articles"></tbody></table></div>
+      <div class="section-head"><div class="actions"><button id="previous-page" type="button" disabled>이전 페이지</button><button id="next-page" type="button" disabled>다음 페이지</button></div></div>
+    </section>
+    <section aria-labelledby="scope-heading"><div class="section-head"><h2 id="scope-heading">검증 범위</h2></div><p class="notice">대상: eGovFramework/egovframe-template-simple-backend, eGovFrame 5.1.0 표기 커밋<br><code id="backend-revision"></code></p><p class="notice">목록 GET만 연결합니다. 인증 정보·쿠키를 전달하지 않으며, 별도 서버의 권한 검증을 대체하지 않습니다. eGovFrame 전 버전 호환·KRDS 준수·공식 인증을 의미하지 않습니다.</p></section>
+    <footer>자체 Dataset · Fetch / DOM · 외부 런타임 의존성 없음<br>개발 전용 연결이며 운영 시스템 접속용이 아닙니다.</footer>
+  </main>
+</body>
+</html>

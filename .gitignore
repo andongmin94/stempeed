@@ -10,3 +10,5 @@ test-results/
 *.tsbuildinfo
 *.log
 .idea/
+
+.upstream/

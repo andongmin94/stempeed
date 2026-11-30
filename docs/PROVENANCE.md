@@ -18,3 +18,12 @@
 공식 출처: https://www.apache.org/licenses/LICENSE-2.0
 TypeScript 고정 버전 메타데이터: https://registry.npmjs.org/typescript/5.8.3
 연구 후보: https://github.com/Effect-TS/ui · https://github.com/vercel-labs/ui
+
+## 2026-11-30 eGovFrame API 계약 조사
+
+공식 `eGovFramework/egovframe-template-simple-backend`의
+`8194e04822d439e204f0a21f2d2840c7ec0ec807`에서 controller/DTO/ResponseCode/pom을 읽어
+목록 API 계약을 확인했다. 조사 파일은 `integrations/egovframe/reference.json`에 열거했다.
+TypeScript 어댑터·프록시·검사는 새로 구현했으며 공식 Java/React 구현 소스를 이식하지 않았다.
+CI에서 공식 저장소를 별도 디렉터리에 checkout하여 빌드/검증한다. 해당 체크아웃의 LICENSE/고지는 그대로 둔다.
+fixture는 직접 만든 가상 응답이며 실제 서버 캡처로 주장하지 않는다. 기관의 개인정보·계정·내부 주소는 포함하지 않는다.
