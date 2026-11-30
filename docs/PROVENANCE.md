@@ -18,3 +18,8 @@
 공식 출처: https://www.apache.org/licenses/LICENSE-2.0
 TypeScript 고정 버전 메타데이터: https://registry.npmjs.org/typescript/5.8.3
 연구 후보: https://github.com/Effect-TS/ui · https://github.com/vercel-labs/ui
+
+## E1 eGovFrame 프로토콜 참조
+공식 simple-backend의 경로/응답 DTO/코드를 참조해 독립 TypeScript 어댑터를 구현했다.
+Java 원문은 이식하지 않았다. 소스 커밋과 파일 blob은 integrations/egovframe-simple/upstream.json에 있다.
+CI의 .upstream은 격리된 검증 입력이며 Stempeed 배포 소스에 포함하지 않는다.

@@ -8,6 +8,12 @@
       "path": "packages/data"
     },
     {
+      "path": "integrations/egovframe-simple"
+    },
+    {
+      "path": "examples/egovframe"
+    },
+    {
       "path": "examples/workbench"
     },
     {

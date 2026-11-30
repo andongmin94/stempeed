@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stempeed · eGovFrame 조회 실증</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/examples/egovframe/dist/main.js"></script>
+</head>
+<body>
+  <header><a class="brand" href="/">stempeed<span> / eGovFrame pilot</span></a><span class="badge">READ ONLY · PRE-ALPHA</span></header>
+  <main>
+    <p class="eyebrow">PINNED BACKEND · INDEPENDENT FRONTEND</p>
+    <h1>실제 백엔드로 가는 첫 연결.</h1>
+    <p class="intro">공식 심플홈페이지 백엔드의 공개 게시물 목록을 조회합니다.<br>가상 응답으로 자동 전환하지 않습니다. 백엔드가 연결되지 않으면 오류를 표시합니다.</p>
+    <section aria-labelledby="search-heading">
+      <div class="section-head"><h2 id="search-heading">게시물 조회</h2><a href="/">Dataset 편집 예제</a></div>
+      <form id="search" class="section-head">
+        <label>게시판 ID<input id="board-id" name="bbsId" required maxlength="64" value="BBSMSTR_AAAAAAAAAAAA"></label>
+        <label>제목 검색<input id="keyword" name="searchWrd" maxlength="200"></label>
+        <label>페이지<input id="page" name="pageIndex" type="number" min="1" max="100000" value="1" required></label>
+        <button type="submit" class="primary">조회</button><button id="cancel" type="button">조회 취소</button>
+      </form>
+      <p id="status" class="notice" role="status" aria-live="polite">아직 조회하지 않았습니다.</p>
+      <p id="error" class="notice" role="alert"></p>
+      <div class="table-scroll"><table>
+        <caption class="sr-only">실제 백엔드에서 조회한 게시물 목록</caption>
+        <thead><tr><th scope="col">번호</th><th scope="col">제목</th><th scope="col">작성자</th><th scope="col">등록일</th><th scope="col">조회수</th></tr></thead>
+        <tbody id="board-rows"></tbody>
+      </table></div>
+      <p class="notice">실험 범위: GET /board 목록 조회. 로그인·수정·저장·상세 조회는 아직 제공하지 않습니다. 이 화면은 KRDS 준수 완료 화면이나 완성형 Grid가 아닙니다.</p>
+    </section>
+    <footer>공식 채택·호환성확인·운영 품질 인증을 의미하지 않습니다. 개인/기관의 실제 데이터 대신 격리된 공식 샘플 서버에서 검증하세요.</footer>
+  </main>
+</body>
+</html>

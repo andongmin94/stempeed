@@ -25,8 +25,8 @@ Node.js 22.x와 npm을 준비합니다.
 ```sh
 git clone https://github.com/andongmin94/stempeed.git
 cd stempeed
-# S1 검토 중 기능을 실행하려면 해당 PR 브랜치를 사용합니다.
-git switch work/dataset-schema-20261129
+# S1 위의 E1 연동 실험 브랜치입니다. main에는 아직 병합되지 않았습니다.
+git switch work/egovframe-read-pilot-20261130
 npm ci --ignore-scripts
 npm run check
 npm run dev
@@ -47,6 +47,18 @@ npm run dev
 `npm run check`는 Node/타입/HTTP 검사이며 이 브라우저 검사를 자동 실행하지 않습니다.
 실제 URL·실물 Windows 한글 IME·스크린리더 검증은 아직 완료되지 않았습니다.
 상세 결과와 환경 차이는 [Workbench 검증 기록](docs/verification/S1-workbench.md)을 확인하세요.
+
+## eGovFrame 실제 연동 실험 · 조회 전용
+
+제품 목표와 완료 조건은 [PRODUCT.md](docs/PRODUCT.md), 순서는 [ROADMAP.md](docs/ROADMAP.md)를 따른다.
+완성형 Grid 이전에 실제 서버의 최소 업무 경로를 검증한다. 현재 연동 범위는 고정한 공식 백엔드의 **GET /board**다.
+[`integrations/egovframe-simple`](integrations/egovframe-simple/README.md)의 준비 절차 후
+`EGOV_BACKEND_ORIGIN=http://127.0.0.1:8080 npm run dev`로 실행하고 `/egovframe`을 연다.
+백엔드 미설정/실패 시 가상 결과로 대체하지 않는다. 기존 메모리 Workbench와 별개의 조회 실증 화면이다.
+
+실제 Java HTTP 연동 CI와 fixture 계약 검사를 구분한다. 로그인·편집·저장, 브라우저 E2E,
+Nexacro 임베딩, KRDS 적용, 인증/공식 채택을 완료했다는 뜻은 아니다.
+[검증 범위](docs/verification/E1-egovframe-read.md)를 확인한다.
 
 ## 방향과 범위
 

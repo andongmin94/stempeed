@@ -1,0 +1,55 @@
+name: eGovFrame integration
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: egovframe-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  official-backend-read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - name: Resolve pinned upstream commit
+        id: upstream
+        run: node -e "const fs=require('node:fs'); const p=JSON.parse(fs.readFileSync('integrations/egovframe-simple/upstream.json')); if(!/^[0-9a-f]{40}$/.test(p.commit)) process.exit(1); fs.appendFileSync(process.env.GITHUB_OUTPUT, 'sha='+p.commit+'\n');"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: eGovFramework/egovframe-template-simple-backend
+          ref: ${{ steps.upstream.outputs.sha }}
+          path: .upstream/egovframe
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: .upstream/egovframe/pom.xml
+      - name: Build the real sample backend (not a fixture server)
+        working-directory: .upstream/egovframe
+        run: mvn --batch-mode --no-transfer-progress -Dmaven.test.skip=true package
+      - name: Exercise the real Java API and the local read proxy
+        shell: bash
+        run: |
+          set -euo pipefail
+          export EGOV_JWT_SECRET="$(node -e "console.log(require('node:crypto').randomBytes(48).toString('base64'))")"
+          export EGOV_CRYPTO_KEY="$(node -e "console.log(require('node:crypto').randomBytes(48).toString('base64'))")"
+          echo "::add-mask::$EGOV_JWT_SECRET"
+          echo "::add-mask::$EGOV_CRYPTO_KEY"
+          java -jar .upstream/egovframe/target/egovframe-boot-simple-backend-5.1.0.jar --server.address=127.0.0.1 --server.port=18080 > "$RUNNER_TEMP/egov-backend.log" 2>&1 &
+          backend_pid=$!
+          trap 'kill "$backend_pid" 2>/dev/null || true' EXIT
+          EGOV_BACKEND_ORIGIN=http://127.0.0.1:18080 node scripts/smoke-egovframe.mjs

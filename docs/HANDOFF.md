@@ -1,37 +1,34 @@
 # 다음 세션 인계
 
-## 시작
-AGENTS.md → CONSTITUTION.md → ARCHITECTURE.md → API.md → PROGRESS.md → ADR-0003/0004를 읽는다.
-현재 브랜치/커밋/작업 트리와 PR #3을 확인한다. main의 S0와 기능 브랜치의 S1을 혼동하지 않는다.
-`npm ci --ignore-scripts && npm run check`를 실행하고 해당 SHA의 CI 결과를 확인한다.
-ADR-0003은 여전히 공개 API 검토 제안이다. 세부 API 승인을 임의로 기록하거나 자동 병합하지 않는다.
+## 먼저 확인
+AGENTS → CONSTITUTION → PRODUCT → ARCHITECTURE/API → PROGRESS/ROADMAP → ADR-0003/0004/0005를 읽는다.
+현재 main, PR #3의 S1 브랜치, E1 후속 PR/브랜치를 확인한다. 다른 작업을 덮어쓰거나 기능을 중복 작성하지 않는다.
+API 제안을 owner가 상세 승인한 것으로 임의 변경하거나 공유 브랜치를 force-push하지 않는다.
 
-## 완료한 후속 단위
-Workbench에 스키마 검증과 입력 초안을 연결했다. TextDraft/members/workbench는 예제 내부 모듈이며
-새로운 공개 프레임워크 API나 별도 업무 저장소가 아니다. core/data 소스는 이번에 바꾸지 않았다.
-입력은 초안, Enter/blur는 검사 후 반영, Escape는 칸 초안 취소, 변경 취소는 전체 기준 복구다.
-오류 초안만 존재할 때도 취소 가능하다. 조합 중에는 커밋/전체 명령을 보류한다.
-오류 칸으로 포커스를 이동해도 다른 초안을 부수적으로 반영하지 않도록 회귀 검사를 추가했다.
+## 이번에 바꾼 우선순위
+최종 목표는 넥사크로 점진적 대체와 eGovFrame 생태계용 업무 프론트엔드다.
+완성형 Grid 개발 뒤 서버 연동이라는 순서를 바꿨다. PRODUCT.md의 요구 추적표와 ROADMAP의 실증 조건으로 작업을 평가한다.
+테스트 개수 증가나 예제 완성만으로 제품 목표를 달성했다고 말하지 않는다.
 
-## 검증 기록
-기준 97개 → 현재 119개 Node 검사 통과. 메모리 Chromium DOM 검사 27개 통과.
-Enter/Tab/Escape·오류 후 포커스 이동·전체 취소와 390px 레이아웃을 추가 확인했다.
-환경/명령/실제 URL과 메모리 로딩의 차이는 `verification/S1-workbench.md`에 있다.
-브라우저 관리 정책의 ERR_BLOCKED_BY_ADMINISTRATOR를 우회하지 않았다. 실제 URL과 실물 Windows IME는
-여전히 이슈 #1의 미완료 영역이다. `/tests/workbench.html`에서 같은 27개 DOM 검사를 재실행할 수 있다.
+## E1 코드와 검사
+integrations/egovframe-simple/src/board.ts: 고정한 공식 백엔드의 공개 목록 계약, whitelist projection,
+안전 정수 ID, HTTP/resultCode 검사, 크기/시간 제한, 취소와 순서 처리, dirty/revision 덮어쓰기 방지.
+examples/egovframe: 이 어댑터/기존 Dataset을 쓰는 네이티브 조회 화면. 별도 업무 store/외부 UI 엔진은 없다.
+scripts/egov-proxy.mjs: 개발용 loopback GET /board 중계. 인증 헤더/쿠키와 임의 목적지를 전달하지 않는다.
 
-## 다음 한정된 구현 후보
-실제 URL 브라우저 CI를 재현 가능하게 만드는 테스트 도구 경계를 먼저 검토한다.
-현재 브라우저 검사는 저장소에 있지만 `npm run check`는 Node/타입/HTTP 검사만 수행한다.
-CI에서 browser suite가 자동 실행된 것처럼 보고하지 않는다. 실물 IME는 브라우저 자동화와 별개다.
-그 이후에는 업무 데이터의 숫자/nullable 입력 편집 계약 하나만 설계해 기존 TextDraft와 비교한다.
-여러 새 UI 체계를 추가하거나 Grid/Transaction/IDE를 동시에 만들지 않는다.
+`npm run clean && npm run check`: 로컬 148/148. npm offline 설치는 캐시 부족으로 실패했고 정확한 사전 설치 tsc를 사용했다.
+실제 Java CI는 .github/workflows/egovframe-integration.yml과 해당 SHA의 Actions 결과로 확인한다.
+공식 소스 SHA는 upstream.json이다. fixture 통과를 실제 백엔드 통과로 보고하지 않는다.
+브라우저 바이너리가 없는 이번 환경에서는 새 화면 DOM/실제 URL E2E를 실행하지 못했다. #1의 실물 IME도 미완료다.
 
-## 주의
-- 문자열 길이는 UTF-16 기준, 공백 자동 제거·금액 소수·날짜·enum·교차 열 검증은 아직 없다.
-- TextDraft는 미반영 값만 가진다. 업무 값/원본은 Dataset에서 읽는다.
-- 정상 사용자 blur는 즉시 Dataset에 반영하므로 전체 폼의 원자적 일괄 반영이라고 부르지 않는다.
-- notification 오류는 이미 변경된 상태다. 같은 입력/삽입을 자동 재시도하지 않는다.
-- acceptChanges는 서버 저장이 아니고 서버 경쟁 응답/부분 승인 계약도 아직 없다.
-- 새 모듈은 루프백 개발 서버 allowlist와 HTTP import 그래프 검사에 포함해야 한다.
-- 무의존성·테스트 통과를 상용 품질/접근성 인증/대용량 성능으로 표현하지 않는다.
+## 다음 한정 작업
+1. 일반 CI와 실제 Java 연동 CI를 먼저 확인한다. 실패하면 원인을 수정하고 검증을 우회/약화하지 않는다.
+2. 실제 URL 브라우저에서 조회→검색→실패→취소→이전 결과 보존을 검사하고 가능한 CI 환경에서 자동화한다.
+3. E2 인증·저장 API의 공식 계약을 같은 커밋 기준으로 분석한다. 쿠키/CSRF/비밀번호 처리/권한/만료를 확인하고
+   단일 업무 화면의 저장 요청 스냅샷·서버 응답·후속 편집 보존을 ADR/테스트로 설계한다.
+4. E2 뒤 M1에서 지원할 Nexacro 버전과 NRE/WRE를 명시하고 임베딩/인증/원복 실험을 분리한다.
+
+KRDS·고밀도 테마는 하나의 컴포넌트 계약 위 토큰/밀도/패턴으로 설계한다. 접근성은 P0 완료 조건이다.
+지금부터 숫자 입력 예제만 계속 늘리거나 IDE/범용 엔진 재설계로 우회하지 않는다.
+acceptChanges는 서버 저장이 아니다. 저장 중 무조건 호출하여 추가 편집을 지우지 않는다.
+전체 호환/공식 채택/GS인증/오프라인 설치/장기지원은 확인 전 주장하지 않는다.

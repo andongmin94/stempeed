@@ -1,0 +1,16 @@
+{
+  "repository": "eGovFramework/egovframe-template-simple-backend",
+  "commit": "8194e04822d439e204f0a21f2d2840c7ec0ec807",
+  "versionAtCommit": "5.1.0",
+  "checkedOn": "2026-11-30",
+  "scope": "GET /board only; no authentication, detail, mutation, or universal eGovFrame compatibility",
+  "files": {
+    "src/main/java/egovframework/let/cop/bbs/controller/EgovBBSManageApiController.java": "353107d6a7141719a7042fd4dade83b33a1cb5a8",
+    "src/main/java/egovframework/let/cop/bbs/dto/request/BbsSearchRequestDTO.java": "514284a70cada0ca283b453f6738f6fd87b20aa1",
+    "src/main/java/egovframework/let/cop/bbs/dto/response/BbsManageListResponseDTO.java": "b38317d1eeaf3b98f26812f0bb65488f8ce2c4d5",
+    "src/main/java/egovframework/let/cop/bbs/dto/response/BbsManageListItemResponseDTO.java": "dc17b00f364bc060784fad4005a27b9203ee194c",
+    "src/main/java/egovframework/let/cop/bbs/dto/response/BbsDetailResponseDTO.java": "57223997f5407d893a8c316b9fc6144b5df86803",
+    "src/main/java/egovframework/com/cmm/service/IntermediateResultVO.java": "e451fb331d355f7e15bed611b2c728a05820c12c",
+    "src/main/java/egovframework/com/cmm/ResponseCode.java": "ee88f6772a26b0cbb08325d03728f3103cdcd648"
+  }
+}

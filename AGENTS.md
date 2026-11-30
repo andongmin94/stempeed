@@ -1,7 +1,7 @@
 # Stempeed agent instructions
 
 ## Read before changing code
-1. `docs/CONSTITUTION.md`
+1. `docs/CONSTITUTION.md` and `docs/PRODUCT.md`
 2. `docs/ARCHITECTURE.md` and `docs/API.md`
 3. `docs/HANDOFF.md`, `docs/PROGRESS.md`, and relevant ADRs
 4. Existing implementation and tests. Repository evidence outranks prior chat claims.
@@ -19,7 +19,7 @@
 - Do not publish packages, promise certifications/LTS, or claim official eGovFrame adoption.
 
 ## Working protocol
-Implement one bounded, testable slice. Inspect git status and do not overwrite other work.
+Implement one bounded, testable slice tied to a PRODUCT.md requirement. Do not replace the eGovFrame/Nexacro product objective with endless isolated demos. Inspect git status and do not overwrite other work.
 Run `npm run check` before committing; add a regression test for each fix.
 For UI edits run the browser acceptance steps in `docs/VERIFICATION.md`; report actual platforms tested.
 Update progress and handoff with exact commands/results, known limitations and the next smallest task.
