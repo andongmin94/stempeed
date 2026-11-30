@@ -7,7 +7,7 @@ export function article(id = 1) {
 }
 export function envelope(items = [article()], page = 1, total = items.length) {
   return { resultCode: 200, resultMessage: 'fixture success', result: {
-    resultList: items, resultCnt: total, paginationInfo: { currentPageNo: page, recordCountPerPage: 10 },
+    resultList: items, resultCnt: total, paginationInfo: { currentPageNo: page, recordCountPerPage: 10, totalRecordCount: total },
     user: null, brdMstrVO: {},
   } };
 }

@@ -3,7 +3,7 @@
   "commit": "8194e04822d439e204f0a21f2d2840c7ec0ec807",
   "version": "5.1.0",
   "java": "17",
-  "database": "official embedded HSQL demo data only",
+  "database": "official embedded HSQL schema; explicit empty or synthetic 12-post test initialization",
   "reviewed": "2026-11-30",
   "license": "Apache-2.0",
   "endpoint": "GET /board",
@@ -18,6 +18,11 @@
     "src/main/java/egovframework/com/cmm/ResponseCode.java",
     "src/main/java/egovframework/com/security/SecurityConfig.java",
     "src/main/java/egovframework/com/config/EgovConfigAppDatasource.java",
-    "src/main/resources/application.properties"
-  ]
+    "src/main/resources/application.properties",
+    "src/main/resources/db/shtdb.sql"
+  ],
+  "reviewedBlobHashes": {
+    "src/main/resources/db/shtdb.sql": "13ce27ab48cbc3387efbd52261644a98a07bcac8",
+    "src/main/java/egovframework/com/config/EgovConfigAppDatasource.java": "e04aff43ffc5fae9db60bd8c5e4894933bfe56b6"
+  }
 }

@@ -13,6 +13,10 @@ jobs:
   official-backend:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        dataset: [empty, seeded]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -46,12 +50,19 @@ jobs:
           STEMPEED_EGOV_BACKEND: http://127.0.0.1:8080
           STEMPEED_EGOV_SOURCE: .upstream-egovframe
           STEMPEED_BROWSER_CHECK: '1'
+          STEMPEED_EGOV_DATASET: ${{ matrix.dataset }}
         run: |
           set -euo pipefail
           export EGOV_JWT_SECRET="$(openssl rand -hex 32)"
           export EGOV_CRYPTO_KEY="$(openssl rand -hex 16)"
+          echo "::add-mask::$EGOV_JWT_SECRET"
+          echo "::add-mask::$EGOV_CRYPTO_KEY"
+          sql_args=(--spring.sql.init.mode=never)
+          if [[ "$STEMPEED_EGOV_DATASET" == "seeded" ]]; then
+            sql_args=(--spring.sql.init.mode=always "--spring.sql.init.data-locations=file:$PWD/tests/fixtures/egovframe-seed.sql" --spring.sql.init.encoding=UTF-8)
+          fi
           jar="$PWD/.upstream-egovframe/target/egovframe-boot-simple-backend-5.1.0.jar"
-          java -jar "$jar" --server.address=127.0.0.1 --server.port=8080 --Globals.DbType=hsql > "$RUNNER_TEMP/egovframe-backend.log" 2>&1 &
+          java -jar "$jar" --server.address=127.0.0.1 --server.port=8080 --Globals.DbType=hsql "${sql_args[@]}" > "$RUNNER_TEMP/egovframe-backend.log" 2>&1 &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           node scripts/smoke-egovframe.mjs
@@ -59,7 +70,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: egovframe-live-report
+          name: egovframe-live-report-${{ matrix.dataset }}
           path: egovframe-live-report.json
           retention-days: 7
           if-no-files-found: error

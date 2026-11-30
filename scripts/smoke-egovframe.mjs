@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Only for an isolated checkout of the pinned official backend with its embedded demo HSQLDB.
+// Only for an isolated pinned official backend: empty HSQL or explicit synthetic SQL test data.
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
@@ -9,6 +9,8 @@ import { createEgovDevServer, backendOrigin } from './serve-egovframe.mjs';
 import { chromeDump } from './chrome-check.mjs';
 import { BoardClient } from '../examples/egovframe/dist/board-client.js';
 const pin = JSON.parse(await readFile(new URL('../integrations/egovframe/upstream.json', import.meta.url), 'utf8'));
+const datasetMode = process.env.STEMPEED_EGOV_DATASET;
+if (datasetMode !== 'empty' && datasetMode !== 'seeded') throw new Error('Explicit STEMPEED_EGOV_DATASET=empty|seeded is required');
 const backend = backendOrigin(process.env.STEMPEED_EGOV_BACKEND);
 if (!backend || !process.env.STEMPEED_EGOV_SOURCE) throw new Error('Explicit backend origin and pinned source checkout are required');
 const exec = promisify(execFile);
@@ -34,26 +36,41 @@ try {
   const search = { bbsId: 'BBSMSTR_AAAAAAAAAAAA', pageIndex: 1, searchWrd: '' };
   const result = await client.load(search);
   assert.equal(result.status, 'ok', 'Official backend must satisfy the pinned wire contract');
-  assert.ok(client.dataset.size > 0 && client.page.total > 0, 'Expected official embedded HSQL demo board entries');
   const count = client.dataset.size;
-  const title = client.dataset.rows[0].values.title.slice(0, 20);
-  assert.ok(title.length > 0);
-  const filtered = await client.load({ ...search, searchWrd: title });
-  assert.equal(filtered.status, 'ok'); assert.ok(client.dataset.size > 0, 'Real server-side title filtering returned no demo rows');
+  if (datasetMode === 'seeded') {
+    assert.equal(client.page.total, 12, 'Expected exactly the 12 synthetic SQL test posts');
+    assert.equal(count, 10, 'First page must contain 10 seeded posts');
+    assert.ok(client.dataset.rows.every(row => /^STEMPEED-CI-\d{2}$/.test(row.values.title)));
+    const title = client.dataset.rows[0].values.title;
+    const filtered = await client.load({ ...search, searchWrd: title });
+    assert.equal(filtered.status, 'ok');
+    assert.equal(client.dataset.size, 1, 'Exact synthetic title must select one real DB row');
+    assert.equal(client.dataset.rows[0].values.title, title);
+  } else {
+    // Reviewed shtdb.sql initializes board metadata but contains no article INSERTs.
+    assert.equal(client.page.total, 0, 'Unmodified official HSQL initialization must be empty');
+    assert.equal(count, 0);
+  }
   const second = await client.load({ ...search, pageIndex: 2 });
   assert.equal(second.status, 'ok'); assert.equal(client.page.search.pageIndex, 2);
+  assert.equal(client.dataset.size, datasetMode === 'seeded' ? 2 : 0);
+  const empty = await client.load({ ...search, searchWrd: 'STEMPEED-NO-MATCH-7bc93d' });
+  assert.equal(empty.status, 'ok'); assert.equal(client.dataset.size, 0); assert.equal(client.page.total, 0);
   const invalid = await fetch(`${backend}/board?bbsId=${search.bbsId}&pageIndex=0`, { redirect: 'error' });
   assert.equal((await invalid.json()).resultCode, 900, 'Official controller input error code changed');
   let browser = 'not run';
   if (process.env.STEMPEED_BROWSER_CHECK === '1') {
     const rendered = await chromeDump(origin);
     assert.match(rendered.html, /<main[^>]*data-state="ready"/);
-    assert.match(rendered.html, /<tbody id="rows">\s*<tr>/);
+    if (datasetMode === 'seeded') assert.match(rendered.html, /<tbody id="rows">\s*<tr>/);
+    else assert.match(rendered.html, /<tbody id="rows">\s*<\/tbody>/);
     browser = rendered.version;
   }
   const report = {
     sourceCommit: pin.commit, backendVersion: pin.version, node: process.version,
-    initialRowCount: count, publicList: 'pass', serverSearch: 'pass', secondPage: 'pass',
+    datasetMode, initialRowCount: count, publicList: 'pass',
+    titleSearch: datasetMode === 'seeded' ? 'pass' : 'not applicable to empty database',
+    emptySearch: 'pass', secondPage: 'pass',
     backendInputRejection: 'pass', browser,
     notCovered: ['login', 'writes', 'real IME', 'Nexacro', 'KRDS conformance', 'production security'],
   };

@@ -68,6 +68,7 @@ export function parseBoardPage(input: unknown, requested: BoardSearch): BoardPag
   const result = field(input, 'result');
   const total = integer(field(result, 'resultCnt'), 0);
   const pagination = field(result, 'paginationInfo');
+  if (integer(field(pagination, 'totalRecordCount'), 0) !== total) throw new BoardError('invalid_response');
   if (integer(field(pagination, 'currentPageNo'), 1) !== search.pageIndex) throw new BoardError('invalid_response');
   // A bounded example, not a promise to support arbitrary server page sizes.
   const pageSize = integer(field(pagination, 'recordCountPerPage'), 1, 1000);
