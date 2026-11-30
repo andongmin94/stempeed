@@ -42,17 +42,21 @@ test('malformed auth data and HTTP failure clear stale permissions', async () =>
   await assert.rejects(() => client.refresh(), error => error instanceof AuthError && error.status === 401 && !String(error).includes('SECRET'));
   assert.equal(client.state.status, 'unknown'); assert.equal(client.canLogin, false);
 });
-test('login/refresh are serialized and logout invalidates an ignored abort response', async () => {
-  let release;
+test('login/refresh are serialized and logout invalidates an ignored abort response', { timeout: 5000 }, async context => {
+  let release; let entered;
+  const started = new Promise(resolve => { entered = resolve; });
   const client = new AuthClient(async (url) => {
-    if (url.endsWith('login')) return new Promise(resolve => { release = () => resolve(response(member())); });
+    if (url.endsWith('login')) return new Promise(resolve => { release = () => resolve(response(member())); entered(); });
     if (url.endsWith('logout')) return response({ authenticated: false });
     return response(anonymous());
   });
+  context.after(() => client.dispose());
   await client.refresh(); const pending = client.login('demo', 'p');
-  await new Promise(resolve => setTimeout(resolve, 10));
+  const rejected = assert.rejects(pending, AuthError);
+  // Wait for the actual mocked request, not an assumption about Web Crypto scheduling.
+  await started;
   await assert.rejects(() => client.refresh(), error => error.kind === 'busy');
-  await client.logout(); release(); await assert.rejects(() => pending);
+  await client.logout(); release(); await rejected;
   assert.equal(client.state.status, 'anonymous'); assert.equal(client.canLogin, false);
 });
 test('dispose during password hashing never sends credentials', async () => {

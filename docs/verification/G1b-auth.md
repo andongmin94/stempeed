@@ -23,7 +23,8 @@
 Chrome 테스트는 실제 예제 HTML의 폼을 조작해 입력 즉시 삭제, 실패/재확인/로그인/로그아웃,
 JS 쿠키 비노출·영구 저장소 미사용·dispose를 12개 이상 확인한다.
 검사 페이지는 authTests 옵션으로만 제공한다. 정상 개발 서버에서는 404다.
-**이 문서 작성 시 새 원격 CI 결과는 미확인이다. PR #9의 해당 커밋 Checks/검증 댓글에서 확인한다.**
+**16ee080의 실제 Java/Chrome CI 46385743049에서 empty/seeded 양쪽 성공을 확인했다.**
+후속 테스트 대기 수정의 전체 CI는 PR #9의 해당 커밋 Checks/검증 댓글에서 별도로 확인한다.
 기존 커밋 성공이나 테스트 정의를 새 코드의 실제 서버 성공으로 간주하지 않는다.
 
 ## 미검증/미구현
@@ -40,3 +41,8 @@ seeded는 브라우저 인증 완료 확인에서 실패했다(실행46384192817
 모든 기존 폼 assertion을 유지하며 실패 단계/검사 수만 안전하게 보고한다. sandbox/CSP를 해제하지 않는다.
 참고: https://chromedevtools.github.io/devtools-protocol/tot/Runtime/#method-evaluate
 추가된 검사 실행기 입력 경계 1개를 포함해 로컬204개 통과. 보강 후 실제 결과는 해당 SHA로 확인한다.
+
+16ee080의 Ubuntu 검사에서 지연 응답 테스트가 Web Crypto 완료를 10ms로 가정하여
+`release is not a function`으로 실패했다. 실제 mocked 요청 진입을 Promise로 기다리도록 고쳤다.
+동일한 직렬화/로그아웃 후 응답 무시 assertion은 유지하고, pending rejection을 즉시 관찰한다.
+런타임 코드는 변경하지 않았으며 204개 검사를 다시 실행했다. 인증 클라이언트 검사도 추가 10회 반복 통과했다.
