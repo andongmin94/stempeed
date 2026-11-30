@@ -49,6 +49,8 @@ jobs:
           export EGOV_JWT_SECRET=$(openssl rand -hex 32)
           export EGOV_CRYPTO_KEY=$(openssl rand -hex 16)
           export EGOV_BASE_URL=http://127.0.0.1:8080
+          # Explicit consent to provision one synthetic article in the fresh disposable HSQL DB.
+          export EGOV_SEED_FIXTURE=1
           export EGOV_EVIDENCE_PATH="$RUNNER_TEMP/egov-read-proof.json"
           jar=$(find .integration/egov-backend/target -maxdepth 1 -name '*.jar' ! -name '*sources*' ! -name '*javadoc*' | head -n 1)
           test -n "$jar"
