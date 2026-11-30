@@ -34,10 +34,13 @@ export async function proxyBoard(request, response, search, backend) {
   const port = request.socket.localPort;
   const hosts = [`127.0.0.1:${port}`, `localhost:${port}`];
   const host = request.headers.host;
-  if (!hosts.includes(host) ||
-      (request.headers.origin && request.headers.origin !== `http://${host}`) ||
-      (request.headers['sec-fetch-site'] && !['same-origin', 'none'].includes(request.headers['sec-fetch-site']))) {
-    answer(response, 403, 'same_origin_only'); return;
+  // Distinct fixed codes aid diagnostics without echoing headers or credentials.
+  if (!hosts.includes(host)) { answer(response, 403, 'invalid_host'); return; }
+  if (request.headers.origin && request.headers.origin !== `http://${host}`) {
+    answer(response, 403, 'foreign_origin'); return;
+  }
+  if (request.headers['sec-fetch-site'] && !['same-origin', 'none'].includes(request.headers['sec-fetch-site'])) {
+    answer(response, 403, 'cross_site_request'); return;
   }
   let params;
   try { params = boardParameters(search); } catch { answer(response, 400, 'invalid_query'); return; }
