@@ -1,4 +1,4 @@
-name: eGovFrame read-only integration
+name: eGovFrame integration
 on:
   push:
     branches: [main]
@@ -44,7 +44,7 @@ jobs:
       - name: Build unmodified official backend (not its test suite)
         working-directory: .upstream-egovframe
         run: mvn -B -ntp -Dmaven.test.skip=true package
-      - name: Actual backend and browser read-only smoke
+      - name: Actual backend/browser read and authentication smoke
         shell: bash
         env:
           STEMPEED_EGOV_BACKEND: http://127.0.0.1:8080

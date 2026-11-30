@@ -28,3 +28,10 @@ TypeScript 고정 버전 메타데이터: https://registry.npmjs.org/typescript/
 이식/복사한 것이 아니라 외부 HTTP 계약을 구현한 독자 TypeScript 어댑터다.
 CI에서 upstream을 별도 checkout/실행하며 배포용 Stempeed runtime으로 포함하지 않는다.
 합성 fixtures는 직접 만든 가상 게시물이다. 기관 데이터나 캡처한 사용자 응답이 아니다.
+
+## G1b 인증/쓰기 계약 조사
+고정 backend의 인증 Controller/Service/SecurityConfig/게시물 상세 DTO/SQL mapper를 읽었다.
+1차 비밀번호 digest는 공개 HTTP 호환 규격을 Web Crypto로 구현했으며 별도의 암호 알고리즘을 만들지 않았다.
+추가 확인: 공식 React `src/utils/passwordHash.js` Git blob cd6267a0f06e8f5955cd19ec58d128fb45e5107c.
+Java/React 구현 코드를 이식하지 않았고 사용자 데이터/실제 응답을 fixture로 사용하지 않았다.
+테스트의 admin/user 비밀번호는 고정 공식 README에 공개된 localhost 예제 자격증명이다. 기관 비밀값이 아니다.

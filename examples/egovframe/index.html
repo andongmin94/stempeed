@@ -11,7 +11,19 @@
 <main data-state="idle">
   <p class="eyebrow">G1a / 공식 예제 백엔드 조회</p>
   <h1>화면의 다음 단계는, 실제 업무 연결.</h1>
-  <p class="intro">eGovFrame 공식 분리형 백엔드의 공개 게시판을 조회합니다.<br>이 예제는 읽기 전용입니다. 로그인·저장·넥사크로 전환·KRDS 준수 검증은 아직 완료되지 않았습니다.</p>
+  <p class="intro">eGovFrame 공식 분리형 백엔드의 공개 게시판을 조회합니다.<br>이 예제는 읽기 전용입니다. 선택적 로그인 실험을 제공합니다. 편집·저장·넥사크로 전환·KRDS 준수 검증은 아직 완료되지 않았습니다.</p>
+  <section id="authentication" aria-labelledby="auth-heading">
+    <h2 id="auth-heading">G1b · 로그인 실험</h2>
+    <p>격리된 공식 예제 서버의 테스트 계정만 사용하세요. 기관 계정·실제 개인정보를 입력하지 마세요.</p>
+    <form>
+      <div><label for="login-id">아이디</label><input id="login-id" name="id" required maxlength="64" autocomplete="username" pattern="[A-Za-z0-9_.-]{1,64}"></div>
+      <div><label for="login-password">비밀번호</label><input id="login-password" name="password" type="password" required maxlength="512" autocomplete="current-password"></div>
+      <button type="submit" data-login disabled>로그인</button>
+      <button type="button" data-logout disabled>로그아웃</button>
+      <button type="button" data-refresh>인증 상태 확인</button>
+    </form>
+    <p data-auth-message role="status" aria-live="polite"></p>
+  </section>
   <section aria-labelledby="search-heading">
     <h2 id="search-heading">게시물 조회</h2>
     <form id="search-form">

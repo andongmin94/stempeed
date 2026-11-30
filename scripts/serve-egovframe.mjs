@@ -3,13 +3,14 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createAuthHandler } from './egov-auth.mjs';
 import { boardQuery, readBoardJson } from '../examples/egovframe/dist/board-contract.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const routes = new Map([
   ['/', ['examples/egovframe/index.html', 'text/html; charset=utf-8']],
   ['/styles.css', ['examples/egovframe/styles.css', 'text/css; charset=utf-8']],
-  ...['main', 'board-contract', 'board-client'].map(name => [
+  ...['main', 'board-contract', 'board-client', 'auth-client', 'auth-view'].map(name => [
     `/examples/egovframe/dist/${name}.js`, [`examples/egovframe/dist/${name}.js`, 'text/javascript; charset=utf-8'],
   ]),
   ...['index', 'schema'].map(name => [
@@ -43,10 +44,11 @@ function reply(response, status, error) {
   response.end(JSON.stringify({ error }));
 }
 
-/** Development-only, public GET /board bridge. No login, cookie relay or arbitrary URL proxy. */
-export function createEgovDevServer({ backend, timeoutMs = 8000 } = {}) {
+/** Development-only public read bridge, with explicitly opt-in auth. Never an arbitrary URL proxy. */
+export function createEgovDevServer({ backend, timeoutMs = 8000, auth = false, authOptions = {}, authTests = false } = {}) {
   const origin = backendOrigin(backend);
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120000) throw new RangeError('Invalid proxy timeout');
+  const authentication = auth ? createAuthHandler({ ...authOptions, backend: origin, timeoutMs }) : undefined;
   const server = createServer(async (request, response) => {
     response.setHeader('X-Content-Type-Options', 'nosniff');
     response.setHeader('Cache-Control', 'no-store');
@@ -64,6 +66,20 @@ export function createEgovDevServer({ backend, timeoutMs = 8000 } = {}) {
       if (!request.url?.startsWith('/') || request.url.startsWith('//')) throw new TypeError('Invalid request target');
       url = new URL(request.url, local);
     } catch { reply(response, 400, 'invalid_request'); return; }
+    if (authentication && authTests && request.method === 'GET' && ['/tests/auth-live.html', '/tests/auth-live.mjs'].includes(url.pathname)) {
+      try {
+        const html = url.pathname.endsWith('.html');
+        const file = html ? 'examples/egovframe/index.html' : 'tests/browser/auth-live.mjs';
+        let content = await readFile(resolve(root, file), 'utf8');
+        if (html) content = content.replace('/examples/egovframe/dist/main.js', '/tests/auth-live.mjs');
+        response.writeHead(200, { 'Content-Type': html ? 'text/html; charset=utf-8' : 'text/javascript; charset=utf-8' });
+        response.end(content);
+      } catch { reply(response, 503, 'build_required'); }
+      return;
+    }
+    if (authentication && url.pathname.startsWith('/api/egov/auth/')) {
+      await authentication.handle(request, response, url, local); return;
+    }
     if (url.pathname === '/api/egov/board') {
       if (request.method !== 'GET') { response.setHeader('Allow', 'GET'); reply(response, 405, 'read_only'); return; }
       let query;
@@ -106,12 +122,14 @@ export function createEgovDevServer({ backend, timeoutMs = 8000 } = {}) {
       response.end(request.method === 'HEAD' ? undefined : content);
     } catch { reply(response, 503, 'build_required'); }
   });
+  server.requestTimeout = 15000;
+  server.on('close', () => authentication?.close());
   return server;
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT ?? 4174);
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new RangeError('PORT must be 1024..65535');
-  const server = createEgovDevServer({ backend: process.env.STEMPEED_EGOV_BACKEND });
+  const server = createEgovDevServer({ backend: process.env.STEMPEED_EGOV_BACKEND, auth: process.env.STEMPEED_EGOV_AUTH === '1' });
   server.on('error', error => { console.error(error.message); process.exitCode = 1; });
   server.listen(port, '127.0.0.1', () => console.log(`Stempeed eGovFrame read-only example: http://127.0.0.1:${port}`));
   process.once('SIGINT', () => server.close());

@@ -19,10 +19,25 @@
     "src/main/java/egovframework/com/security/SecurityConfig.java",
     "src/main/java/egovframework/com/config/EgovConfigAppDatasource.java",
     "src/main/resources/application.properties",
-    "src/main/resources/db/shtdb.sql"
+    "src/main/resources/db/shtdb.sql",
+    "src/main/java/egovframework/let/uat/uia/web/EgovLoginApiController.java",
+    "src/main/java/egovframework/let/uat/uia/service/impl/EgovLoginServiceImpl.java",
+    "src/main/java/egovframework/let/cop/bbs/dto/response/BbsManageDetailResponseDTO.java",
+    "src/main/java/egovframework/let/cop/bbs/dto/response/BbsManageDetailItemResponseDTO.java",
+    "src/main/resources/egovframework/mapper/let/cop/bbs/EgovBoard_SQL_hsql.xml"
   ],
   "reviewedBlobHashes": {
     "src/main/resources/db/shtdb.sql": "13ce27ab48cbc3387efbd52261644a98a07bcac8",
-    "src/main/java/egovframework/com/config/EgovConfigAppDatasource.java": "e04aff43ffc5fae9db60bd8c5e4894933bfe56b6"
-  }
+    "src/main/java/egovframework/com/config/EgovConfigAppDatasource.java": "e04aff43ffc5fae9db60bd8c5e4894933bfe56b6",
+    "src/main/java/egovframework/let/uat/uia/web/EgovLoginApiController.java": "eacfd71e27fbcc62ffe4911542193eb42a36f37e",
+    "src/main/java/egovframework/let/uat/uia/service/impl/EgovLoginServiceImpl.java": "c2dc1efea72004add54415a685dfe8950bfbb6b3",
+    "src/main/java/egovframework/com/security/SecurityConfig.java": "e3ca7a98034dc7c776ec1968deabaf743616747d",
+    "src/main/java/egovframework/let/cop/bbs/dto/response/BbsManageDetailResponseDTO.java": "5a683e7a40abfd09d9fc529ece696c9ee867541b",
+    "src/main/java/egovframework/let/cop/bbs/dto/response/BbsManageDetailItemResponseDTO.java": "395ac23f2c7278360e06e45299906dd18cb7a5bd"
+  },
+  "authenticationEndpoints": [
+    "POST /auth/login-jwt",
+    "GET /auth/me"
+  ],
+  "writeStatus": "blocked pending preservation and atomic concurrency contract; see ADR-0006"
 }

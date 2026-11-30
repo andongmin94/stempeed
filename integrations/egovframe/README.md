@@ -1,6 +1,6 @@
 # eGovFrame 첫 연동 · 공개 게시판 조회
 
-**범위: G1a, 읽기 전용 예제. 전체 eGovFrame 호환 제품/공식 프론트엔드가 아니다.**
+**범위: G1a 읽기 전용 업무 예제 + 선택적 G1b-auth 인증 실험. 전체 eGovFrame 호환 제품/공식 프론트엔드가 아니다.**
 대상은 `eGovFramework/egovframe-template-simple-backend`의
 `8194e04822d439e204f0a21f2d2840c7ec0ec807` (pom 기준 5.1.0, Java 17)이다.
 다른 버전·기관 커스텀 서버·Nexacro transaction 호환은 검증하지 않았다.
@@ -66,8 +66,8 @@ PowerShell에서는 `$env:STEMPEED_EGOV_BACKEND='http://127.0.0.1:8080'` 설정 
 - `node scripts/smoke-browser.mjs`: 설치된 Chrome에서 기존 Workbench 27개 DOM 검사를 실제 URL/CSP로 실행.
 - `STEMPEED_EGOV_DATASET=empty STEMPEED_EGOV_SOURCE=.upstream-egovframe STEMPEED_EGOV_BACKEND=http://127.0.0.1:8080 npm run test:egovframe:live`:
   수정하지 않은 공식 초기 DB의 빈 목록/빈 검색/2페이지/입력 오류 검사. 게시글 존재를 가정하지 않는다.
-- 마지막 명령에 `STEMPEED_BROWSER_CHECK=1`을 설정하면 설치된 Chrome으로 실제 서버 목록 화면 로딩까지 검사.
-- CI `eGovFrame read-only integration`은 고정 소스/Java17/내장 HSQL을 사용한다.
+- 마지막 명령에 `STEMPEED_BROWSER_CHECK=1`을 설정하면 설치된 Chrome으로 실제 서버 목록 로딩과 인증 폼 흐름을 검사.
+- CI `eGovFrame integration`은 고정 소스/Java17/내장 HSQL을 사용한다.
   upstream 전체 테스트는 실행하지 않는다. 빈 초기 DB와 합성 12행 DB를 별도 job으로 검사하고 성공 시 각각 `egovframe-live-report-empty` / `egovframe-live-report-seeded` 증거 artifact를 남긴다.
 
 Chrome 검사는 CI의 허용된 브라우저 환경에서 실행한다. 관리 정책으로 탐색이 차단된 환경에서
@@ -75,7 +75,7 @@ Chrome 검사는 CI의 허용된 브라우저 환경에서 실행한다. 관리 
 
 ## 다음 단계와 하지 않은 것
 
-다음 G1b는 공식 백엔드의 세션/토큰/권한·CSRF 정책을 검토하고 로그인부터 저장·재조회까지 구현한다.
+G1b-auth는 아래의 opt-in 인증 실험까지 구현했다. 다음은 ADR-0006의 저장 선행 조건을 충족하는 한 건 편집·저장·재조회다.
 조회 예제의 credentials=omit·인증 헤더 미중계를 그대로 인증 연동에 사용하면 안 된다.
 `acceptChanges()`를 비동기 저장 성공 시 무조건 호출해서 저장 중 추가 편집을 지우지 않는다.
 쓰기 요청 재시도, idempotency, revision/부분 승인·충돌 처리는 별도 ADR/테스트로 먼저 확정한다.
@@ -101,3 +101,12 @@ java -jar .upstream-egovframe/target/egovframe-boot-simple-backend-5.1.0.jar \
 seeded 검사는 전체 12건/첫 페이지 10건/특정 제목 1건/두 번째 페이지 2건/없는 검색 0건을 요구한다.
 기존 서버를 먼저 종료하고 새 메모리 DB로 시작한다. Java 소스·공식 초기 SQL을 덮어쓰거나 인증/권한을 완화하지 않는다.
 설정 근거: https://docs.spring.io/spring-boot/3.5/how-to/data-initialization.html
+
+## 선택적 인증 실험 (G1b-auth)
+격리된 공식 예제 서버에만 사용한다. 기존 GET 프록시는 계속 읽기 전용이다.
+`STEMPEED_EGOV_BACKEND=http://127.0.0.1:8080 STEMPEED_EGOV_AUTH=1 npm run dev:egovframe`
+(PowerShell에서는 각 `$env:...`를 설정한다.) 인증이 꺼져 있으면 폼에 비활성 이유를 표시한다.
+상태 확인 → 로그인 → 서버 /auth/me → 로그아웃을 제공한다. 기관/실사용 계정 입력 금지.
+JWT는 개발 서버 메모리만 사용한다. 브라우저 세션 쿠키는 HTTP loopback 전용이므로 Secure가 없으며 운영 사용 불가다.
+로그아웃은 vault의 자격증명을 삭제한다. upstream JWT 자체의 서버측 폐기를 보장하지 않는다.
+상세 계약/저장 제약: docs/decisions/0006-egovframe-auth-and-write-boundary.md.

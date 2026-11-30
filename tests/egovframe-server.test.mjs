@@ -92,6 +92,8 @@ test('eGov HTML and every runtime module are served with restrictive headers', a
       assert.ok(match[1].startsWith('.')); todo.push(new URL(match[1], url).href);
     }
   }
-  assert.equal(seen.size, 6);
+  assert.equal(seen.size, 8);
+  assert.ok(seen.has(new URL('/examples/egovframe/dist/auth-client.js', base).href));
+  assert.ok(seen.has(new URL('/examples/egovframe/dist/auth-view.js', base).href));
   assert.equal((await fetch(base + '/examples/egovframe/dist/main.js.map')).status, 404);
 });

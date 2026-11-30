@@ -25,7 +25,7 @@ Scope는 이벤트 및 구독 해제 함수를 소유한다. 행 삭제 시 행 
 구독자 오류는 다른 구독자에게 전파를 중단하지 않고 통지 후 별도 AggregateError로 보고한다.
 값 변경 자체는 이미 완료되므로 해당 예외를 서버 실패처럼 보고 자동 재시도하면 안 된다.
 
-## 계획된 경계 — 미구현
+## 계획된 제품 경계 — 범용 API는 미구현
 
 | 영역 | 책임 | 코어에 넣지 않을 것 |
 |---|---|---|
@@ -49,4 +49,10 @@ origin 정책, 세션/CSRF, 실패·취소·롤백 조건을 실증해야 한다
 `BoardClient`는 예제 내부의 조회 조정자이며 공개 Transaction API가 아니다.
 정규 행은 Dataset만 소유한다. 입력 검색 조건·pending·마지막 성공 페이지는 지역 표시/전송 메타데이터다.
 `replace` 직전 요청 시작 revision과 dirty 상태를 확인해 읽기 응답으로 편집을 지우지 않는다.
-로그인/쓰기/부분 승인과 Nexacro session Bridge는 아직 별도 미구현 경계다.
+쓰기/부분 승인과 Nexacro session Bridge는 아직 별도 미구현 경계다. 인증 예제 경계는 다음 절을 따른다.
+
+## G1b-auth 예제 경계
+AuthClient/AuthView는 인증 메타데이터/비밀번호 입력만 관리한다. 업무 데이터는 여전히 Dataset이다.
+개발 서버의 opt-in auth handler는 제한된 세션 vault이며 upstream JWT를 브라우저에 전달하지 않는다.
+session/login/logout만 제공하고 기존 /board 읽기 proxy는 익명으로 남긴다. 운영 BFF/권한 시스템으로 간주하지 않는다.
+조건부 저장 및 보이지 않는 열 보존의 선행 조건은 ADR-0006을 따른다.

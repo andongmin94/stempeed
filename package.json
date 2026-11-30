@@ -14,7 +14,7 @@
   "scripts": {
     "build": "tsc -b --pretty false",
     "clean": "tsc -b --clean",
-    "test": "npm run build && node --test tests/core.test.mjs tests/data.test.mjs tests/schema.test.mjs tests/text-draft.test.mjs tests/policy.test.mjs tests/server.test.mjs tests/egovframe-contract.test.mjs tests/egovframe-client.test.mjs tests/egovframe-server.test.mjs tests/egovframe-regressions.test.mjs",
+    "test": "npm run build && node --test tests/core.test.mjs tests/data.test.mjs tests/schema.test.mjs tests/text-draft.test.mjs tests/policy.test.mjs tests/server.test.mjs tests/egovframe-contract.test.mjs tests/egovframe-client.test.mjs tests/egovframe-server.test.mjs tests/egovframe-regressions.test.mjs tests/egovframe-auth-server.test.mjs tests/egovframe-auth-client.test.mjs",
     "guard": "node scripts/check-policy.mjs",
     "check": "npm run guard && npm test",
     "dev": "npm run build && node scripts/serve.mjs",

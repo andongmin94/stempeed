@@ -80,3 +80,9 @@ Effect UI와 Vercel UI SDK는 연구 대상이며 현재 소스가 이식되거�
 Apache-2.0. [LICENSE](LICENSE), [NOTICE](NOTICE), [외부 코드 출처 정책](docs/PROVENANCE.md)을 확인하세요.
 Nexacro, eGovFrame, Effect, Vercel 등과의 제휴·인증·공식 채택을 주장하지 않습니다.
 프로젝트명과 패키지명의 상표·등록 가능성은 별도 확인 대상입니다.
+
+### G1b-auth · 선택적 로그인 실험
+현재 후속 개발 기준은 PR #9의 `work/egovframe-readonly-20261130`이다.
+`STEMPEED_EGOV_AUTH=1`로 개발 서버 인증 경계를 켜면 공식 예제 계정의 로그인·상태 확인·로그아웃을 실험한다.
+일반 조회는 계속 공개 GET이다. 로그인 성공이 전체 업무 권한/편집/저장 완료를 뜻하지 않는다.
+[인증 및 저장 선행 조건](docs/decisions/0006-egovframe-auth-and-write-boundary.md) · [검증](docs/verification/G1b-auth.md).

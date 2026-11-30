@@ -6,6 +6,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { resolve } from 'node:path';
 import { createEgovDevServer, backendOrigin } from './serve-egovframe.mjs';
+import { authSmoke } from './smoke-egov-auth.mjs';
 import { chromeDump } from './chrome-check.mjs';
 import { BoardClient } from '../examples/egovframe/dist/board-client.js';
 const pin = JSON.parse(await readFile(new URL('../integrations/egovframe/upstream.json', import.meta.url), 'utf8'));
@@ -28,7 +29,7 @@ for (let attempt = 0; attempt < 90; attempt++) {
   await new Promise(resolve => setTimeout(resolve, 1000));
 }
 assert.equal(ready, true, 'Pinned backend health did not report UP');
-const server = createEgovDevServer({ backend });
+const server = createEgovDevServer({ backend, auth: true, authTests: true });
 await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
 const origin = `http://127.0.0.1:${server.address().port}`;
 const client = new BoardClient((url, init) => fetch(new URL(url, origin), init));
@@ -66,13 +67,15 @@ try {
     else assert.match(rendered.html, /<tbody id="rows">\s*<\/tbody>/);
     browser = rendered.version;
   }
+  const authentication = await authSmoke(origin, process.env.STEMPEED_BROWSER_CHECK === '1');
   const report = {
+    authentication,
     sourceCommit: pin.commit, backendVersion: pin.version, node: process.version,
     datasetMode, initialRowCount: count, publicList: 'pass',
     titleSearch: datasetMode === 'seeded' ? 'pass' : 'not applicable to empty database',
     emptySearch: 'pass', secondPage: 'pass',
     backendInputRejection: 'pass', browser,
-    notCovered: ['login', 'writes', 'real IME', 'Nexacro', 'KRDS conformance', 'production security'],
+    notCovered: ['protected business writes', 'production auth', 'real IME', 'Nexacro', 'KRDS conformance', 'production security'],
   };
   await writeFile(resolve('egovframe-live-report.json'), JSON.stringify(report, null, 2) + '\n');
   console.log(JSON.stringify(report, null, 2));

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { mountAuth } from './auth-view.js';
 import { Scope } from '../../../packages/core/dist/index.js';
 import { BoardClient } from './board-client.js';
 import type { BoardSearch } from './board-contract.js';
@@ -15,6 +16,7 @@ function listen(target: EventTarget, name: string, listener: EventListener): voi
   target.addEventListener(name, listener);
   scope.add(() => target.removeEventListener(name, listener));
 }
+scope.add(mountAuth(element('#authentication')).dispose);
 const root = element('main');
 const form = element<HTMLFormElement>('#search-form');
 const board = element<HTMLInputElement>('#board-id');
@@ -103,6 +105,6 @@ listen(cancel, 'click', () => {
 });
 listen(previous, 'click', () => { const page = client.page; if (page) void load({ ...page.search, pageIndex: page.search.pageIndex - 1 }); });
 listen(next, 'click', () => { const page = client.page; if (page) void load({ ...page.search, pageIndex: page.search.pageIndex + 1 }); });
-listen(window, 'pagehide', () => scope.dispose());
+listen(window, 'pagehide', event => { if (!(event instanceof PageTransitionEvent) || !event.persisted) scope.dispose(); });
 render();
 void load({ bbsId: board.value, pageIndex: 1, searchWrd: '' });

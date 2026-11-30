@@ -1,0 +1,194 @@
+// SPDX-License-Identifier: Apache-2.0
+// Loopback development adapter, NOT a production identity/session service.
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+
+const cookieName = 'stempeed_dev_session';
+const random = () => randomBytes(32).toString('hex');
+const equal = (a, b) => typeof a === 'string' && /^[a-f0-9]{64}$/.test(a) && a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+function reply(response, status, data) {
+  if (response.destroyed) return;
+  response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+  response.end(JSON.stringify(data));
+}
+function sessionId(request) {
+  const values = (request.headers.cookie ?? '').split(';').map(part => part.trim()).filter(part => part.startsWith(cookieName + '='));
+  if (values.length !== 1) return undefined;
+  const value = values[0].slice(cookieName.length + 1);
+  return /^[a-f0-9]{64}$/.test(value) ? value : undefined;
+}
+function setCookie(response, id, ttlMs) {
+  response.setHeader('Set-Cookie', `${cookieName}=${id}; Path=/api/egov/auth; HttpOnly; SameSite=Strict; Max-Age=${Math.ceil(ttlMs / 1000)}`);
+}
+async function jsonResponse(response) {
+  if (!/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type') ?? '')) throw new Error('invalid_response');
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error('invalid_response');
+  const chunks = []; let size = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > 65536) { await reader.cancel(); throw new Error('invalid_response'); }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('invalid_response');
+  return parsed;
+}
+function userOf(value) {
+  if (!value || typeof value !== 'object' || typeof value.id !== 'string' || !value.id || value.id.length > 64 ||
+      typeof value.name !== 'string' || value.name.length > 200 || !Array.isArray(value.roles) || value.roles.length > 32 ||
+      value.roles.some(role => typeof role !== 'string' || !/^ROLE_[A-Z0-9_]{1,64}$/.test(role))) throw new Error('invalid_response');
+  // Do not reflect upstream tokens, uniqId, full LoginVO, passwords or error messages.
+  return { id: value.id, name: value.name, roles: [...value.roles] };
+}
+function tokenOf(headers) {
+  const cookies = headers.getSetCookie().filter(cookie => cookie.startsWith('ACCESS_TOKEN='));
+  if (cookies.length !== 1) throw new Error('invalid_response');
+  const token = cookies[0].split(';')[0].slice('ACCESS_TOKEN='.length);
+  if (token.length > 8192 || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token) ||
+      !/;\s*HttpOnly(?:;|$)/i.test(cookies[0])) throw new Error('invalid_response');
+  return token;
+}
+async function readLogin(request, signal) {
+  if (!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(request.headers['content-type'] ?? '')) throw new Error('invalid_login');
+  const chunks = []; let size = 0;
+  await new Promise((resolve, reject) => {
+    const finish = error => {
+      request.removeListener('data', data); request.removeListener('end', end);
+      request.removeListener('error', failed); request.removeListener('aborted', aborted);
+      signal.removeEventListener('abort', aborted);
+      if (error) { request.resume(); reject(error); } else resolve();
+    };
+    const data = chunk => {
+      size += chunk.length;
+      if (size > 4096) finish(new Error('invalid_login')); else chunks.push(chunk);
+    };
+    const end = () => finish();
+    const failed = () => finish(new Error('invalid_login'));
+    const aborted = () => finish(new Error('request_aborted'));
+    request.on('data', data); request.once('end', end); request.once('error', failed); request.once('aborted', aborted);
+    signal.addEventListener('abort', aborted, { once: true });
+    if (signal.aborted) aborted();
+  });
+  const input = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).sort().join() !== 'id,password' ||
+      typeof input.id !== 'string' || !/^[A-Za-z0-9_.-]{1,64}$/.test(input.id) ||
+      typeof input.password !== 'string' || !/^[A-Za-z0-9+/]{43}=$/.test(input.password)) throw new Error('invalid_login');
+  return { id: input.id, password: input.password, userSe: 'USR' };
+}
+
+/** A bounded in-memory cookie vault. Only session/login/logout paths exist. */
+export function createAuthHandler({ backend, timeoutMs = 8000, ttlMs = 1800000, maxSessions = 64 } = {}) {
+  if (!Number.isSafeInteger(ttlMs) || ttlMs < 1 || ttlMs > 1800000 || !Number.isSafeInteger(maxSessions) || maxSessions < 1 || maxSessions > 256) throw new RangeError('Invalid development session limits');
+  const sessions = new Map();
+  let closed = false;
+  // Global as well as per-session limits: creating a new anonymous session does not reset the burst cap.
+  let loginWindow = 0; let loginAttempts = 0;
+  const disposeSession = session => { session.token = undefined; session.controller?.abort(); };
+  const remove = id => { const session = sessions.get(id); if (session) disposeSession(session); sessions.delete(id); };
+  function sweep() { for (const [id, session] of sessions) if (session.expires <= Date.now()) remove(id); }
+  function fresh() {
+    sweep();
+    if (sessions.size >= maxSessions) return undefined;
+    const session = { csrf: random(), expires: Date.now() + ttlMs, token: undefined, controller: undefined, attempts: 0, window: Date.now() };
+    const id = random(); sessions.set(id, session); return { id, session };
+  }
+  function close() { closed = true; for (const id of sessions.keys()) remove(id); }
+  async function handle(request, response, url, local) {
+    if (closed) { reply(response, 503, { error: 'closed' }); return; }
+    const path = url.pathname;
+    const endpoint = path.slice('/api/egov/auth/'.length);
+    if (!['session', 'login', 'logout'].includes(endpoint) || url.search) { reply(response, 404, { error: 'not_found' }); return; }
+    const method = endpoint === 'session' ? 'GET' : 'POST';
+    if (request.method !== method) { response.setHeader('Allow', method); reply(response, 405, { error: 'method_rejected' }); return; }
+    if (request.headers['x-stempeed-request'] !== '1' ||
+        (request.headers['sec-fetch-site'] && !['same-origin', 'none'].includes(request.headers['sec-fetch-site'])) ||
+        (method === 'POST' && request.headers.origin !== local)) {
+      reply(response, 403, { error: 'csrf_rejected' }); return;
+    }
+    if (!backend) { reply(response, 503, { error: 'backend_not_configured' }); return; }
+    sweep();
+    let id = sessionId(request); let session = sessions.get(id);
+    if (!session) {
+      if (endpoint !== 'session') { reply(response, 401, { error: 'session_expired' }); return; }
+      const created = fresh();
+      if (!created) { reply(response, 503, { error: 'session_capacity' }); return; }
+      ({ id, session } = created); setCookie(response, id, ttlMs);
+    }
+    if (method === 'POST' && !equal(request.headers['x-stempeed-csrf'], session.csrf)) {
+      reply(response, 403, { error: 'csrf_rejected' }); return;
+    }
+    if (endpoint === 'logout') {
+      // Upstream logout only expires its browser cookie; it does not revoke a JWT.
+      // Delete our only credential copy immediately, even if a login/me request is pending.
+      remove(id); setCookie(response, '', 0); reply(response, 200, { authenticated: false }); return;
+    }
+    if (session.controller) { reply(response, 409, { error: 'auth_busy' }); return; }
+    if (endpoint === 'session' && !session.token) {
+      reply(response, 200, { authenticated: false, csrf: session.csrf }); return;
+    }
+    if (endpoint === 'login') {
+      if (Date.now() - loginWindow >= 60000) { loginWindow = Date.now(); loginAttempts = 0; }
+      if (Date.now() - session.window >= 60000) { session.window = Date.now(); session.attempts = 0; }
+      if (session.attempts >= 5 || loginAttempts >= 20) {
+        response.setHeader('Retry-After', '60'); reply(response, 429, { error: 'login_limited' }); return;
+      }
+      session.attempts++; loginAttempts++;
+    }
+    const controller = new AbortController(); session.controller = controller;
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const disconnect = () => { if (!response.writableEnded) controller.abort(); };
+    response.once('close', disconnect);
+    const current = () => !closed && sessions.get(id) === session && session.expires > Date.now() && !controller.signal.aborted;
+    const upstream = async (path, init = {}) => {
+      const result = await fetch(`${backend}${path}`, { ...init, redirect: 'error', signal: controller.signal,
+        headers: { Accept: 'application/json', ...init.headers }, credentials: 'omit', cache: 'no-store' });
+      if (!result.ok) {
+        await result.body?.cancel();
+        throw new Error(result.status === 401 || result.status === 403 ? 'not_authenticated' : 'upstream_unavailable');
+      }
+      return result;
+    };
+    try {
+      if (endpoint === 'login') {
+        const input = await readLogin(request, controller.signal);
+        session.token = undefined; // Failed account-switch must not retain the prior account.
+        const result = await upstream('/auth/login-jwt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) });
+        const data = await jsonResponse(result);
+        if (data.resultCode === '300') { reply(response, 401, { error: 'login_rejected' }); return; }
+        if (data.resultCode !== '200') throw new Error('invalid_response');
+        const token = tokenOf(result.headers);
+        if (!current()) throw new Error('session_changed');
+        session.token = token;
+      }
+      const result = await upstream('/auth/me', { headers: { Cookie: `ACCESS_TOKEN=${session.token}` } });
+      const data = await jsonResponse(result);
+      if (data.resultCode === '401') throw new Error('not_authenticated');
+      if (data.resultCode !== '200') throw new Error('invalid_response');
+      const user = userOf(data.resultVO);
+      if (!current()) throw new Error('session_changed');
+      if (endpoint === 'login') {
+        // Rotate both identifiers after authentication; the old anonymous handle is invalid.
+        sessions.delete(id); id = random(); session.csrf = random(); sessions.set(id, session);
+        setCookie(response, id, session.expires - Date.now());
+      }
+      reply(response, 200, { authenticated: true, csrf: session.csrf, user });
+    } catch (error) {
+      session.token = undefined; // Unknown authentication state always fails closed.
+      if (error.message === 'not_authenticated' && endpoint === 'session' && current()) {
+        reply(response, 200, { authenticated: false, csrf: session.csrf });
+      } else {
+        const status = controller.signal.aborted ? 504 : error.message === 'invalid_login' || error instanceof SyntaxError ? 400 :
+          error.message === 'not_authenticated' ? 401 : error.message === 'session_changed' ? 409 : 502;
+        reply(response, status, { error: status === 400 ? 'invalid_login' : status === 401 ? 'not_authenticated' : 'auth_unavailable' });
+      }
+    } finally {
+      clearTimeout(timer); response.removeListener('close', disconnect);
+      session.controller = undefined;
+    }
+  }
+  return { handle, close };
+}
