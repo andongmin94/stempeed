@@ -6,8 +6,8 @@
 
 ## 직접 실행
 - 기존 검사 183/183 통과.
-- npm run clean && npm run check: strict TS/타입 계약/정책 + Node **203/203 통과**.
-- 인증 서버 13개, 인증 클라이언트 7개 추가. 기존 183개 보존.
+- npm run clean && npm run check: strict TS/타입 계약/정책 + Node **204/204 통과**.
+- 인증 서버 13개, 인증 클라이언트/검사 경계 8개 추가. 기존 183개 보존.
 - Linux Node22.16.0/npm10.9.2/TypeScript5.8.3. npm ci --ignore-scripts --offline은 ENOTCACHED로 실패;
   사전 설치된 동일 컴파일러를 연결해 검사했다. 신규 설치 성공을 주장하지 않는다.
 - auth 모듈을 포함한 HTTP import graph 검사. 기존 count 6을 새 모듈 2개를 포함한 8로 갱신하고 경로까지 검사한다.
@@ -31,3 +31,12 @@ JS 쿠키 비노출·영구 저장소 미사용·dispose를 12개 이상 확인�
 업무 쓰기·권한 거부 경로·동시 저장 충돌·저장 중 재편집 보호·기관 SSO·운영 인증,
 실물 Windows IME/스크린리더/다른 브라우저, Nexacro/KRDS는 이 단위로 완료되지 않는다.
 저장 API의 보이지 않는 열 덮어쓰기와 버전 조건 부재는 ADR-0006을 따른다.
+
+## 첫 원격 실행과 검사 대기 방식 보강
+1425e43의 실제 Java 인증은 empty/seeded에서 진행됐으며 empty의 전체 브라우저 검사도 통과했다.
+seeded는 브라우저 인증 완료 확인에서 실패했다(실행46384192817). raw DOM/비밀번호는 로그에 내보내지 않았다.
+가상 시간 DOM snapshot만으로 비동기 Web Crypto/네트워크 완료를 판단하지 않도록,
+허용된 CI Chrome의 실제 wall-clock CDP awaitPromise(45초 상한)로 테스트 완료를 기다리게 바꿨다.
+모든 기존 폼 assertion을 유지하며 실패 단계/검사 수만 안전하게 보고한다. sandbox/CSP를 해제하지 않는다.
+참고: https://chromedevtools.github.io/devtools-protocol/tot/Runtime/#method-evaluate
+추가된 검사 실행기 입력 경계 1개를 포함해 로컬204개 통과. 보강 후 실제 결과는 해당 SHA로 확인한다.

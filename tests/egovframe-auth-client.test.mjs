@@ -69,3 +69,9 @@ test('abort timeout clears metadata and failed logout is unknown, not falsely co
   }, 20);
   await client.refresh(); hang = true; await assert.rejects(() => client.logout()); assert.equal(client.state.status, 'unknown');
 });
+
+test('browser auth verifier rejects non-test destinations before launching a browser', async () => {
+  const { chromeAuthCheck } = await import('../scripts/chrome-auth-check.mjs');
+  for (const url of ['https://example.test/tests/auth-live.html', 'http://127.0.0.1:4174/',
+    'http://127.0.0.1:4174/tests/auth-live.html?token=x']) await assert.rejects(() => chromeAuthCheck(url), TypeError);
+});

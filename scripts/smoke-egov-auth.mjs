@@ -2,7 +2,7 @@
 // The caller already verifies an isolated loopback backend and exact source revision.
 import assert from 'node:assert/strict';
 import { AuthClient } from '../examples/egovframe/dist/auth-client.js';
-import { chromeDump } from './chrome-check.mjs';
+import { chromeAuthCheck } from './chrome-auth-check.mjs';
 
 export async function authSmoke(origin, browserCheck) {
   let cookie; let rotations = 0;
@@ -34,12 +34,10 @@ export async function authSmoke(origin, browserCheck) {
     await client.logout();
     let browser = 'not run'; let browserChecks = 0;
     if (browserCheck) {
-      const result = await chromeDump(`${origin}/tests/auth-live.html`);
-      // Do not log browser DOM on failure: it may contain identity information.
-      assert.ok(/<html[^>]*data-auth-test="pass"/.test(result.html), 'Real browser authentication test failed');
-      const count = result.html.match(/<title>Stempeed authentication checks: (\d+)<\/title>/);
-      assert.ok(count && Number(count[1]) >= 12, 'All authentication browser steps must execute');
-      browser = result.version; browserChecks = Number(count[1]);
+      const result = await chromeAuthCheck(`${origin}/tests/auth-live.html`);
+      assert.equal(result.pass, true, `Real browser auth failed at ${result.stage} after ${result.checks} checks`);
+      assert.ok(result.checks >= 12, 'All authentication browser steps must execute');
+      browser = result.version; browserChecks = result.checks;
     }
     return { login: 'pass', rejectedLogin: 'pass', sessionRefresh: 'pass', roleProjection: 'pass', logout: 'pass',
       cookieRotation: 'pass', browser, browserChecks, writes: 'not implemented' };
