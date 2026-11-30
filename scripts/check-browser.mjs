@@ -97,6 +97,9 @@ try {
     const client = await connect(target.webSocketDebuggerUrl);
     try {
       await client.call('Page.enable');
+      // Headless tabs need a focused page for native focus/blur regression tests.
+      await client.call('Page.bringToFront');
+      await client.call('Emulation.setFocusEmulationEnabled', { enabled: true });
       const navigation = await client.call('Page.navigate', { url: base + path });
       if (navigation.errorText) throw new Error(`${path}: navigation failed (${navigation.errorText})`);
       let state;
