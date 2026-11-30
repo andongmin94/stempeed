@@ -195,5 +195,43 @@ export function runWorkbenchChecks() {
     equal(f.name().getAttribute('aria-label'), 'DEMO-NEW 이름', 'input label');
     equal(f.find('#rows button').getAttribute('aria-label'), 'DEMO-NEW 삭제', 'button label');
   });
+  test('pointer cancellation never commits a draft-only edit before rejecting', f => {
+    const before = snap(f.dataset); const name = f.name(); name.focus(); input(name, '폐기할 초안');
+    const observations = []; const off = f.dataset.subscribe(() => observations.push(snap(f.dataset)));
+    const button = f.find('#reject');
+    const down = new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 });
+    button.dispatchEvent(down);
+    // Model the browser's default focus transfer only when it was not cancelled.
+    if (!down.defaultPrevented) button.focus();
+    button.click(); off();
+    assert(down.defaultPrevented, 'pointer focus default is cancelled');
+    equal(observations.length, 0, 'no transient business value or notification');
+    equal(snap(f.dataset), before, 'no artificial update then reject');
+    equal(name.value, '예시 구성원 A', 'draft discarded'); equal(document.activeElement, name, 'editor focus restored');
+  });
+  test('pointer cancellation of existing changes emits only the baseline restoration', f => {
+    const name = f.name(); name.focus(); input(name, '반영된 변경'); key(name, 'Enter');
+    input(name, '폐기할 다음 초안'); const values = [];
+    const off = f.dataset.subscribe(() => values.push(f.dataset.rows[0].values.name));
+    const button = f.find('#reject'); const down = new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 });
+    button.dispatchEvent(down); if (!down.defaultPrevented) button.focus(); button.click(); off();
+    equal(values.length, 1, 'only rejection notified'); equal(values[0], '예시 구성원 A', 'never publishes discarded draft');
+    equal(f.dataset.revision, 2, 'original commit and rejection only');
+  });
+  test('pointerdown without click does not discard or commit a pending draft', f => {
+    const before = snap(f.dataset); const name = f.name(); name.focus(); input(name, '아직 편집 중');
+    const button = f.find('#reject');
+    button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }));
+    button.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, button: 0 }));
+    equal(name.value, '아직 편집 중', 'drag-away retains draft'); equal(snap(f.dataset), before, 'no mutation');
+    equal(document.activeElement, name, 'focus remains'); key(name, 'Enter');
+    equal(f.dataset.rows[0].values.name, '아직 편집 중', 'later normal commit still works');
+  });
+  test('secondary pointer actions on cancel retain their default behavior', f => {
+    f.name().focus(); input(f.name(), '초안');
+    const down = new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 2 });
+    f.find('#reject').dispatchEvent(down); equal(down.defaultPrevented, false, 'secondary action not intercepted');
+    equal(f.dataset.revision, 0, 'no business write'); equal(f.name().value, '초안', 'draft retained');
+  });
   return results;
 }
