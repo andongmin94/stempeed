@@ -10,3 +10,9 @@ test-results/
 *.tsbuildinfo
 *.log
 .idea/
+
+# Integration smoke uses only disposable upstream/demo data.
+.upstream-egovframe/
+egovframe-live-report.json
+log/
+files/

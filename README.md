@@ -3,7 +3,7 @@
 **Independent enterprise framework built with TypeScript and web standards.**
 
 TypeScript와 웹 표준으로 만드는 독립적인 오픈소스 엔터프라이즈 프레임워크.
-기존 업무 시스템의 점진적 전환을 지향하며, React·Vue·Effect UI의 포크나 래퍼가 아닙니다.
+공공·기업 업무 시스템의 점진적 전환과 eGovFrame 연동 선택지를 지향하며, React·Vue·Effect UI의 포크나 래퍼가 아닙니다.
 
 > **Pre-alpha / 0.0.0.** 상용 사용, Nexacro 호환, eGovFrame 연동, 대용량 Grid 또는
 > 접근성 인증이 완료된 제품이 아닙니다. S1 스키마 공개 API는 PR #3에서 검토 중입니다.
@@ -26,7 +26,7 @@ Node.js 22.x와 npm을 준비합니다.
 git clone https://github.com/andongmin94/stempeed.git
 cd stempeed
 # S1 검토 중 기능을 실행하려면 해당 PR 브랜치를 사용합니다.
-git switch work/dataset-schema-20261129
+git switch work/egovframe-readonly-20261130
 npm ci --ignore-scripts
 npm run check
 npm run dev
@@ -44,9 +44,20 @@ npm run dev
 새로고침하면 가상 초기 데이터로 돌아갑니다. 오류 초안이나 문자 조합 중에는 확정할 수 없습니다.
 
 브라우저 DOM 회귀 검사는 `/tests/workbench.html`에서 실행할 수 있습니다.
-`npm run check`는 Node/타입/HTTP 검사이며 이 브라우저 검사를 자동 실행하지 않습니다.
-실제 URL·실물 Windows 한글 IME·스크린리더 검증은 아직 완료되지 않았습니다.
+`npm run check`는 Node/타입/HTTP 검사입니다. 실제 URL DOM 검사는 별도의 `node scripts/smoke-browser.mjs`로 실행하며 CI Ubuntu에 연결했습니다.
+실행 정의와 성공 여부는 구분하며 해당 SHA의 CI를 확인하세요. Windows 실물 한글 IME·스크린리더는 아직 미검증입니다.
 상세 결과와 환경 차이는 [Workbench 검증 기록](docs/verification/S1-workbench.md)을 확인하세요.
+
+## eGovFrame 조회 예제 · G1a
+
+완성형 Grid보다 실제 서버 계약을 먼저 검증하는 읽기 전용 예제를 추가했습니다.
+고정 공식 backend `/board`의 목록·제목 검색·페이지를 자체 Dataset에 연결합니다.
+오류·취소·오래된 응답은 이전 결과를 덮어쓰지 않습니다. 모의 응답을 실서버 대신 표시하지 않습니다.
+
+로컬에 공식 샘플 backend를 기동한 뒤 `STEMPEED_EGOV_BACKEND=http://127.0.0.1:8080 npm run dev:egovframe`.
+`http://127.0.0.1:4174`에서 확인합니다. 정확한 pin·Java17/Maven 준비·Windows 환경변수·검증 방법은
+[연동 안내](integrations/egovframe/README.md)를 따릅니다.
+이는 전체 로그인·편집·저장(G1b), KRDS 준수나 Nexacro 호환 완료를 뜻하지 않습니다.
 
 ## 방향과 범위
 
@@ -55,7 +66,7 @@ npm run dev
 Nexacro 점진적 도입용 Bridge와 Spring/eGovFrame 연동은 코어 바깥 경계로 계획합니다.
 Effect UI와 Vercel UI SDK는 연구 대상이며 현재 소스가 이식되거나 의존성으로 포함되지 않았습니다.
 
-[개발 헌법](docs/CONSTITUTION.md) · [아키텍처](docs/ARCHITECTURE.md) ·
+[제품 목표·수용 기준](docs/PRODUCT.md) · [개발 헌법](docs/CONSTITUTION.md) · [아키텍처](docs/ARCHITECTURE.md) ·
 [API 계약](docs/API.md) · [로드맵](docs/ROADMAP.md) · [초기 검증 기록](docs/VERIFICATION.md)
 
 ## 다음 개발자·AI 세션

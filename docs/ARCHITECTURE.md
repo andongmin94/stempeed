@@ -39,3 +39,14 @@ Scope는 이벤트 및 구독 해제 함수를 소유한다. 행 삭제 시 행 
 Bridge와 Transaction 구현 전 정확한 Nexacro 버전, NRE/WRE, 실제 문서상 지원 API,
 origin 정책, 세션/CSRF, 실패·취소·롤백 조건을 실증해야 한다.
 기존 백엔드 무수정·100% 변환·상용 Grid 수준의 성능은 현재 보장하지 않는다.
+
+
+## G1a 연동 실험의 추가 경계
+
+`examples/egovframe` → 기존 Dataset/Scope + 브라우저 fetch.
+`/api/egov/board` → 로컬 개발 서버의 고정 GET 연결 → pin된 공식 backend `/board`.
+서버 요청/응답 계약은 `integrations/egovframe`에서 관리한다. 코어는 Java/eGovFrame을 import하지 않는다.
+`BoardClient`는 예제 내부의 조회 조정자이며 공개 Transaction API가 아니다.
+정규 행은 Dataset만 소유한다. 입력 검색 조건·pending·마지막 성공 페이지는 지역 표시/전송 메타데이터다.
+`replace` 직전 요청 시작 revision과 dirty 상태를 확인해 읽기 응답으로 편집을 지우지 않는다.
+로그인/쓰기/부분 승인과 Nexacro session Bridge는 아직 별도 미구현 경계다.

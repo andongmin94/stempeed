@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: Apache-2.0
+import { Scope } from '../../../packages/core/dist/index.js';
+import { BoardClient } from './board-client.js';
+import type { BoardSearch } from './board-contract.js';
+
+const scope = new Scope();
+const client = new BoardClient();
+scope.add(() => client.dispose());
+function element<T extends HTMLElement>(selector: string): T {
+  const found = document.querySelector<T>(selector);
+  if (!found) throw new Error(`Missing example element: ${selector}`);
+  return found;
+}
+function listen(target: EventTarget, name: string, listener: EventListener): void {
+  target.addEventListener(name, listener);
+  scope.add(() => target.removeEventListener(name, listener));
+}
+const root = element('main');
+const form = element<HTMLFormElement>('#search-form');
+const board = element<HTMLInputElement>('#board-id');
+const keyword = element<HTMLInputElement>('#keyword');
+const status = element('#status');
+const summary = element('#result-summary');
+const rows = element<HTMLTableSectionElement>('#rows');
+const cancel = element<HTMLButtonElement>('#cancel');
+const previous = element<HTMLButtonElement>('#previous');
+const next = element<HTMLButtonElement>('#next');
+const composing = new Set<EventTarget>();
+let generation = 0;
+
+function render(): void {
+  const fragment = document.createDocumentFragment();
+  for (const row of client.dataset.rows) {
+    const tr = document.createElement('tr');
+    for (const value of [row.values.articleId, row.values.title, row.values.author, row.values.createdAt, row.values.views]) {
+      const td = document.createElement('td');
+      td.textContent = value === null ? '—' : String(value);
+      tr.append(td);
+    }
+    fragment.append(tr);
+  }
+  rows.replaceChildren(fragment);
+  const page = client.page;
+  summary.textContent = page
+    ? `마지막 성공 조회: ${page.search.pageIndex}페이지 · 전체 ${page.total}건 · 현재 ${client.dataset.size}건 · 검색어: ${page.search.searchWrd || '(없음)'}`
+    : '아직 성공한 조회가 없습니다. 백엔드를 연결해야 실제 목록이 표시됩니다.';
+  cancel.disabled = !client.loading;
+  previous.disabled = client.loading || !page || page.search.pageIndex <= 1;
+  next.disabled = client.loading || !page || page.search.pageIndex * page.pageSize >= page.total;
+}
+async function load(search: BoardSearch): Promise<void> {
+  const ownGeneration = ++generation;
+  status.textContent = '조회 중입니다. 이전에 성공한 결과는 유지합니다.';
+  root.dataset['state'] = 'loading';
+  try {
+    const pending = client.load(search);
+    render();
+    const outcome = await pending;
+    if (scope.disposed || ownGeneration !== generation) return;
+    if (outcome.status === 'ok') {
+      status.textContent = '공식 예제 백엔드 응답을 검증하여 목록에 반영했습니다.';
+      root.dataset['state'] = 'ready';
+    } else if (outcome.status === 'error') {
+      const messages = {
+        http: outcome.error.code === 401 || outcome.error.code === 403
+          ? '접근이 거부되었습니다. 기존 결과는 유지합니다.'
+          : '백엔드 연결 또는 HTTP 오류입니다. 개발 서버 설정을 확인하세요.',
+        business: '백엔드가 조회를 거부했습니다. 기존 결과는 유지합니다.',
+        invalid_response: '지원 규격과 다른 응답입니다. 기존 결과는 유지합니다.',
+        network: '연결이 끊겼습니다. 기존 결과는 유지합니다.',
+        timeout: '조회 시간이 초과되었습니다. 기존 결과는 유지합니다.',
+      };
+      status.textContent = messages[outcome.error.kind];
+      root.dataset['state'] = 'error';
+    } else if (outcome.status === 'notification_error') {
+      status.textContent = '목록은 반영됐으나 알림 처리에 실패했습니다. 같은 변경을 자동 재시도하지 않습니다.';
+      root.dataset['state'] = 'error';
+    } else if (outcome.status === 'conflict') {
+      status.textContent = '조회 중 데이터가 변경되어 응답을 적용하지 않았습니다.';
+      root.dataset['state'] = 'error';
+    } else {
+      status.textContent = '조회를 취소했습니다. 기존 결과는 유지합니다.';
+      root.dataset['state'] = 'cancelled';
+    }
+  } catch {
+    if (scope.disposed || ownGeneration !== generation) return;
+    status.textContent = '게시판 ID 또는 검색 조건을 확인하세요.';
+    root.dataset['state'] = 'error';
+  } finally { if (!scope.disposed && ownGeneration === generation) render(); }
+}
+listen(form, 'compositionstart', event => { if (event.target) composing.add(event.target); });
+listen(form, 'compositionend', event => { if (event.target) composing.delete(event.target); });
+listen(form, 'submit', event => {
+  event.preventDefault();
+  if (!composing.size) void load({ bbsId: board.value, pageIndex: 1, searchWrd: keyword.value });
+});
+listen(cancel, 'click', () => {
+  generation++;
+  client.cancel();
+  root.dataset['state'] = 'cancelled';
+  status.textContent = '조회를 취소했습니다. 이전 결과는 유지합니다.';
+  render();
+});
+listen(previous, 'click', () => { const page = client.page; if (page) void load({ ...page.search, pageIndex: page.search.pageIndex - 1 }); });
+listen(next, 'click', () => { const page = client.page; if (page) void load({ ...page.search, pageIndex: page.search.pageIndex + 1 }); });
+listen(window, 'pagehide', () => scope.dispose());
+render();
+void load({ bbsId: board.value, pageIndex: 1, searchWrd: '' });

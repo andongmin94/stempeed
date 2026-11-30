@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stempeed · eGovFrame 연동 실험</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/examples/egovframe/dist/main.js"></script>
+</head>
+<body>
+<header><span class="brand">stempeed</span><span>INTEGRATION LAB · PRE-ALPHA</span></header>
+<main data-state="idle">
+  <p class="eyebrow">G1a / 공식 예제 백엔드 조회</p>
+  <h1>화면의 다음 단계는, 실제 업무 연결.</h1>
+  <p class="intro">eGovFrame 공식 분리형 백엔드의 공개 게시판을 조회합니다.<br>이 예제는 읽기 전용입니다. 로그인·저장·넥사크로 전환·KRDS 준수 검증은 아직 완료되지 않았습니다.</p>
+  <section aria-labelledby="search-heading">
+    <h2 id="search-heading">게시물 조회</h2>
+    <form id="search-form">
+      <div><label for="board-id">게시판 ID</label><input id="board-id" value="BBSMSTR_AAAAAAAAAAAA" required pattern="[A-Za-z0-9_-]{1,64}" maxlength="64" autocomplete="off"></div>
+      <div><label for="keyword">제목 검색</label><input id="keyword" maxlength="200" autocomplete="off" aria-describedby="query-help"></div>
+      <button type="submit" class="primary">조회</button><button type="button" id="cancel" disabled>조회 취소</button>
+    </form>
+    <p id="query-help">새 조회가 늦거나 실패해도 마지막 성공 결과를 유지합니다. 오래된 응답은 새 결과를 덮어쓰지 않습니다.</p>
+    <p id="status" role="status" aria-live="polite"></p>
+  </section>
+  <section aria-labelledby="list-heading">
+    <h2 id="list-heading">게시물 목록</h2><p id="result-summary"></p>
+    <div class="table-scroll"><table><caption class="sr-only">eGovFrame 공개 게시물 조회 결과</caption><thead><tr><th scope="col">번호</th><th scope="col">제목</th><th scope="col">작성자</th><th scope="col">등록일</th><th scope="col">조회수</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <nav aria-label="게시물 페이지"><button type="button" id="previous" disabled>이전</button><button type="button" id="next" disabled>다음</button></nav>
+  </section>
+  <footer>공식 채택·인증 제품이 아닌 독립 프로젝트의 연동 실험입니다. 모의 데이터를 실제 서버 응답 대신 표시하지 않습니다.</footer>
+</main>
+</body>
+</html>

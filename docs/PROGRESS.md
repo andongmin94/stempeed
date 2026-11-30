@@ -1,22 +1,27 @@
 # 현재 상태
 
-현재 단계: **S1 데이터 검증·Workbench 입력 초안 / pre-alpha 0.0.0, 기능 브랜치**.
-main과 PR #3의 기능 브랜치를 구분한다. ADR-0003의 공개 API는 계속 검토 제안 상태다.
+현재: **pre-alpha 0.0.0 / S1 기반 + G1a eGovFrame 공개 조회 예제 기능 브랜치**.
+main, PR #3(S1), 그 위의 G1a 후속 변경을 구분한다. ADR-0003의 공개 API는 여전히 검토 제안이다.
 
-구현: Scope, 스칼라 Dataset, 원본·변경 추적, 로컬 accept/reject, 선택적 열 스키마,
-외부 입력 parse/parseRows/parsePatch, 구조화된 검증 오류, 네이티브 DOM Workbench.
-이번 후속 작업은 이름/부서 검증, 입력 초안, Enter/blur 반영, Escape/전체 취소,
-오류 설명·ARIA 연결, IME 조합 보류, 유효하지 않은 초안의 로컬 확정 차단이다.
-core/data 공개 API나 런타임 의존성은 추가 변경하지 않았다.
+## 실제 구현
+Scope, 스칼라 Dataset 원본/변경 추적·로컬 accept/reject, 선택적 스키마/입력 검증,
+Workbench 초안·오류·ARIA·키보드·조합 보류. core/data의 추가 변경은 없다.
+새 예제는 고정 eGovFrame `/board` 응답을 검증하여 Dataset에 반영하는 읽기 전용 목록/검색/페이지다.
+요청 취소·타임아웃·역순 응답·HTTP/업무 오류·로컬 revision 변경 시 기존 결과를 보호한다.
+개발 전용 GET 경로 연결, upstream pin, 실제 Java 백엔드/브라우저 CI 실행 경로를 추가했다.
+제품 목표별 수용 조건은 `PRODUCT.md`, 재정렬된 개발 순서는 `ROADMAP.md`에 있다.
 
-검증: 기존 97개를 보존하고 Node 검사 22개를 추가해 119/119 통과.
-메모리 로딩한 Chromium DOM 검사 27/27, 네이티브 Enter/Tab/Escape 흐름,
-390px 본문 넘침/표 내부 스크롤 확인. HTTP 모듈 그래프 검사는 별도로 통과했다.
-실제 URL E2E는 관리자 정책으로 차단되어 미검증, Windows 실물 한글 IME도 미검증이다.
-`verification/S1-workbench.md`와 해당 PR/SHA의 Checks를 기준으로 판단한다.
+## 검증
+기존 119개를 유지한 로컬 Node/타입/정책/HTTP 검사 **180/180 통과**.
+이 숫자는 실제 Java 백엔드·브라우저 검사 수를 포함하지 않는다.
+로컬은 사전 설치된 TypeScript 5.8.3 사용. npm 다운로드 설치는 DNS 문제로 실패했다.
+실제 upstream/실제 URL 브라우저 결과는 해당 커밋 CI와 `verification/G1a-egovframe.md`를 확인한다.
+이전 메모리 DOM 27개 성공을 새로운 실서버 E2E 성공으로 바꾸어 보고하지 않는다.
 
-미구현: 범용 UI 렌더러, 엔터프라이즈 Grid, 서버 Transaction, Nexacro Bridge,
-Spring/eGovFrame 연동, IDE 플러그인, CLI 제품, MCP, 배포/업데이트/LTS.
-검증 페이지와 예제 화면은 제품 Studio나 완성형 Grid가 아니다.
+## 아직 없는 것
+로그인·서버 권한/CSRF 통합·편집 저장/재조회 전체 흐름, 범용 Transaction,
+엔터프라이즈 Grid, Nexacro 실제 호스트/원복, KRDS 테마/준수 검증, IDE·Excel·리포트·MCP,
+폐쇄망 재현 빌드·배포/업데이트·LTS·인증/공식 채택.
+실제 Windows 한글 IME·스크린리더도 미검증. G1a는 G1b 완료를 뜻하지 않는다.
 
-다음 작업: `HANDOFF.md`. npm 게시·안정판 태그·기관 운영 적용·공식 채택은 하지 않았다.
+npm 게시·main 자동 병합·기관 운영 적용은 하지 않았다. 다음 단위는 `HANDOFF.md`.

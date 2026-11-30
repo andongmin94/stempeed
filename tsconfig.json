@@ -12,6 +12,9 @@
     },
     {
       "path": "tests/types"
+    },
+    {
+      "path": "examples/egovframe"
     }
   ]
 }

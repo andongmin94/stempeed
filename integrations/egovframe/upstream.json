@@ -1,0 +1,23 @@
+{
+  "repository": "eGovFramework/egovframe-template-simple-backend",
+  "commit": "8194e04822d439e204f0a21f2d2840c7ec0ec807",
+  "version": "5.1.0",
+  "java": "17",
+  "database": "official embedded HSQL demo data only",
+  "reviewed": "2026-11-30",
+  "license": "Apache-2.0",
+  "endpoint": "GET /board",
+  "sourceFiles": [
+    "pom.xml",
+    "src/main/java/egovframework/let/cop/bbs/controller/EgovBBSManageApiController.java",
+    "src/main/java/egovframework/let/cop/bbs/dto/request/BbsSearchRequestDTO.java",
+    "src/main/java/egovframework/let/cop/bbs/dto/response/BbsManageListResponseDTO.java",
+    "src/main/java/egovframework/let/cop/bbs/dto/response/BbsManageListItemResponseDTO.java",
+    "src/main/java/egovframework/let/cop/bbs/dto/response/BbsDetailResponseDTO.java",
+    "src/main/java/egovframework/com/cmm/service/IntermediateResultVO.java",
+    "src/main/java/egovframework/com/cmm/ResponseCode.java",
+    "src/main/java/egovframework/com/security/SecurityConfig.java",
+    "src/main/java/egovframework/com/config/EgovConfigAppDatasource.java",
+    "src/main/resources/application.properties"
+  ]
+}

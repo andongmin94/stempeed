@@ -18,3 +18,13 @@
 공식 출처: https://www.apache.org/licenses/LICENSE-2.0
 TypeScript 고정 버전 메타데이터: https://registry.npmjs.org/typescript/5.8.3
 연구 후보: https://github.com/Effect-TS/ui · https://github.com/vercel-labs/ui
+
+
+## eGovFrame 공개 조회 규격 참고 (G1a)
+
+공식 `eGovFramework/egovframe-template-simple-backend` revision
+`8194e04822d439e204f0a21f2d2840c7ec0ec807`의 controller/DTO/ResponseCode/security/config/pom을 읽었다.
+정확한 목록은 `integrations/egovframe/upstream.json`에 고정했다. Apache-2.0 upstream의 실제 Java 코드를
+이식/복사한 것이 아니라 외부 HTTP 계약을 구현한 독자 TypeScript 어댑터다.
+CI에서 upstream을 별도 checkout/실행하며 배포용 Stempeed runtime으로 포함하지 않는다.
+합성 fixtures는 직접 만든 가상 게시물이다. 기관 데이터나 캡처한 사용자 응답이 아니다.

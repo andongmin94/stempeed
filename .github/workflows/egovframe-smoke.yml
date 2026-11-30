@@ -1,0 +1,65 @@
+name: eGovFrame read-only integration
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: egovframe-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  official-backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts && npm run build
+      - name: Read reviewed backend revision
+        id: upstream
+        run: node -e 'const p=require("./integrations/egovframe/upstream.json"); require("node:fs").appendFileSync(process.env.GITHUB_OUTPUT, `repository=${p.repository}\ncommit=${p.commit}\n`);'
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: ${{ steps.upstream.outputs.repository }}
+          ref: ${{ steps.upstream.outputs.commit }}
+          path: .upstream-egovframe
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: .upstream-egovframe/pom.xml
+      - name: Build unmodified official backend (not its test suite)
+        working-directory: .upstream-egovframe
+        run: mvn -B -ntp -Dmaven.test.skip=true package
+      - name: Actual backend and browser read-only smoke
+        shell: bash
+        env:
+          STEMPEED_EGOV_BACKEND: http://127.0.0.1:8080
+          STEMPEED_EGOV_SOURCE: .upstream-egovframe
+          STEMPEED_BROWSER_CHECK: '1'
+        run: |
+          set -euo pipefail
+          export EGOV_JWT_SECRET="$(openssl rand -hex 32)"
+          export EGOV_CRYPTO_KEY="$(openssl rand -hex 16)"
+          jar="$PWD/.upstream-egovframe/target/egovframe-boot-simple-backend-5.1.0.jar"
+          java -jar "$jar" --server.address=127.0.0.1 --server.port=8080 --Globals.DbType=hsql > "$RUNNER_TEMP/egovframe-backend.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          node scripts/smoke-egovframe.mjs
+      - name: Retain evidence (contains no response bodies or credentials)
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: egovframe-live-report
+          path: egovframe-live-report.json
+          retention-days: 7
+          if-no-files-found: error

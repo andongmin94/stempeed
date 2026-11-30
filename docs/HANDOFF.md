@@ -1,37 +1,36 @@
 # 다음 세션 인계
 
-## 시작
-AGENTS.md → CONSTITUTION.md → ARCHITECTURE.md → API.md → PROGRESS.md → ADR-0003/0004를 읽는다.
-현재 브랜치/커밋/작업 트리와 PR #3을 확인한다. main의 S0와 기능 브랜치의 S1을 혼동하지 않는다.
-`npm ci --ignore-scripts && npm run check`를 실행하고 해당 SHA의 CI 결과를 확인한다.
-ADR-0003은 여전히 공개 API 검토 제안이다. 세부 API 승인을 임의로 기록하거나 자동 병합하지 않는다.
+## 읽고 확인
+AGENTS → CONSTITUTION → PRODUCT → ROADMAP → ARCHITECTURE/API → PROGRESS → ADR-0003/0004/0005.
+원격 main·PR #3·후속 PR과 실제 head를 먼저 확인한다. 원격 커밋과 작업 트리를 보존한다.
+`npm ci --ignore-scripts && npm run check`를 실행한다. 설치 실패를 빌드 성공으로 덮어 보고하지 않는다.
 
-## 완료한 후속 단위
-Workbench에 스키마 검증과 입력 초안을 연결했다. TextDraft/members/workbench는 예제 내부 모듈이며
-새로운 공개 프레임워크 API나 별도 업무 저장소가 아니다. core/data 소스는 이번에 바꾸지 않았다.
-입력은 초안, Enter/blur는 검사 후 반영, Escape는 칸 초안 취소, 변경 취소는 전체 기준 복구다.
-오류 초안만 존재할 때도 취소 가능하다. 조합 중에는 커밋/전체 명령을 보류한다.
-오류 칸으로 포커스를 이동해도 다른 초안을 부수적으로 반영하지 않도록 회귀 검사를 추가했다.
+## 이번 단위
+제품 목표를 업무 화면 대체의 완료 조건(G0..G6)으로 연결했다. 완성형 Grid보다 실제 eGovFrame 연동을 앞당겼다.
+고정 공식 백엔드의 GET /board를 위한 별도 예제/연결/검사를 추가했다. core/data 공개 API는 변경하지 않았다.
+행은 Dataset이 소유하고 최신 요청만 반영한다. HTTP/업무/검증 실패, 취소, timeout, revision 충돌을 구분한다.
+로컬 180개 Node 검사 통과(기존119 보존). 실제 URL DOM/공식 Java 서버 CI는 해당 SHA의 결과로 판단한다.
+upstream pin은 `integrations/egovframe/upstream.json`, 실행은 해당 README, 증거는 `verification/G1a-egovframe.md`.
+S1 API 승인이나 main 병합 완료로 간주하지 않는다.
 
-## 검증 기록
-기준 97개 → 현재 119개 Node 검사 통과. 메모리 Chromium DOM 검사 27개 통과.
-Enter/Tab/Escape·오류 후 포커스 이동·전체 취소와 390px 레이아웃을 추가 확인했다.
-환경/명령/실제 URL과 메모리 로딩의 차이는 `verification/S1-workbench.md`에 있다.
-브라우저 관리 정책의 ERR_BLOCKED_BY_ADMINISTRATOR를 우회하지 않았다. 실제 URL과 실물 Windows IME는
-여전히 이슈 #1의 미완료 영역이다. `/tests/workbench.html`에서 같은 27개 DOM 검사를 재실행할 수 있다.
+## 바로 할 일
+1. 현재 SHA의 `CI`와 `eGovFrame read-only integration` 결과/로그/증거 artifact를 확인한다.
+2. 실서버 또는 브라우저 실패가 있으면 원인/회귀를 먼저 수정한다. mock으로 대체하거나 필수 검사를 skip하지 않는다.
+3. G1a 검증이 통과했으면 **G1b 로그인·권한·저장 계약 분석**으로 진행한다.
+   먼저 같은 pin의 인증/쿠키/권한/CSRF와 게시물 쓰기 DTO를 읽고 지원 범위를 ADR로 정한다.
+   요청 스냅샷/서버 버전/부분 승인으로 저장 중 추가 편집을 보존하는 계약부터 설계·테스트한다.
+   후속 흐름은 로그인 → 목록 → 편집 → 서버 저장 → 재조회다. 로그인/저장은 아직 없다.
+4. 기존 이슈 #1의 Windows 실물 한글 IME/스크린리더 검증은 별개로 남겨 둔다.
 
-## 다음 한정된 구현 후보
-실제 URL 브라우저 CI를 재현 가능하게 만드는 테스트 도구 경계를 먼저 검토한다.
-현재 브라우저 검사는 저장소에 있지만 `npm run check`는 Node/타입/HTTP 검사만 수행한다.
-CI에서 browser suite가 자동 실행된 것처럼 보고하지 않는다. 실물 IME는 브라우저 자동화와 별개다.
-그 이후에는 업무 데이터의 숫자/nullable 입력 편집 계약 하나만 설계해 기존 TextDraft와 비교한다.
-여러 새 UI 체계를 추가하거나 Grid/Transaction/IDE를 동시에 만들지 않는다.
+## 제품 방향을 잃지 말 것
+G2는 특정 Nexacro 환경의 혼용/인증/해제/원복, G3는 재사용 가능한 Grid/Form과 KRDS/고밀도 테마다.
+지원 환경을 고르지 않은 상태에서 무수정 백엔드/전체 XFDL 호환을 주장하지 않는다.
+전체 변환기·독립 Studio·100개 컴포넌트부터 착수하지 않는다. IntelliJ 우선의 IDE 확장은 공통 규격 안정화 뒤다.
 
-## 주의
-- 문자열 길이는 UTF-16 기준, 공백 자동 제거·금액 소수·날짜·enum·교차 열 검증은 아직 없다.
-- TextDraft는 미반영 값만 가진다. 업무 값/원본은 Dataset에서 읽는다.
-- 정상 사용자 blur는 즉시 Dataset에 반영하므로 전체 폼의 원자적 일괄 반영이라고 부르지 않는다.
-- notification 오류는 이미 변경된 상태다. 같은 입력/삽입을 자동 재시도하지 않는다.
-- acceptChanges는 서버 저장이 아니고 서버 경쟁 응답/부분 승인 계약도 아직 없다.
-- 새 모듈은 루프백 개발 서버 allowlist와 HTTP import 그래프 검사에 포함해야 한다.
-- 무의존성·테스트 통과를 상용 품질/접근성 인증/대용량 성능으로 표현하지 않는다.
+## 함정
+- 조회 예제는 공개 GET만 허용한다. 개발 프록시의 Cookie/Authorization 미중계는 인증 연동이 아니다.
+- `acceptChanges`는 서버 저장이 아니다. 저장 응답 이후 무조건 호출하면 저장 중 새 편집을 잃는다.
+- DatasetNotificationError는 변경 완료, 검증 오류는 미변경이다. 자동 재시도하지 않는다.
+- fixture 테스트, 실제 HTTP, 실제 Java 서버, 실제 URL 브라우저, 물리 IME를 구별한다.
+- 예제 HTML 표는 엔터프라이즈 Grid가 아니다. KRDS 준수도 아직 없다.
+- upstream/기관 원문 응답·비밀값을 오류 메시지나 artifact에 담지 않는다.
