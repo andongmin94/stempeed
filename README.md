@@ -25,8 +25,8 @@ Node.js 22.x와 npm을 준비합니다.
 ```sh
 git clone https://github.com/andongmin94/stempeed.git
 cd stempeed
-# S1 검토 중 기능을 실행하려면 해당 PR 브랜치를 사용합니다.
-git switch work/dataset-schema-20261129
+# S1 기반과 E1 조회 예제를 함께 실행하는 검토 브랜치입니다.
+git switch work/egovframe-proof-20261130
 npm ci --ignore-scripts
 npm run check
 npm run dev
@@ -48,6 +48,13 @@ npm run dev
 실제 URL·실물 Windows 한글 IME·스크린리더 검증은 아직 완료되지 않았습니다.
 상세 결과와 환경 차이는 [Workbench 검증 기록](docs/verification/S1-workbench.md)을 확인하세요.
 
+## eGovFrame 첫 연결 (E1 · 조회만)
+
+`examples/egovframe`에 공식 simple-backend의 특정 커밋과 연결하는 읽기 전용 게시판 화면을 추가했습니다.
+백엔드가 없으면 오류를 표시하며 가상 데이터로 폴백하지 않습니다. 실행 방법은
+[eGovFrame 연결 안내](integrations/egovframe/README.md), 구현과 검증의 구분은 [E1 검증](docs/verification/E1-egov-read.md)을 따릅니다.
+로그인·편집·저장은 아직 연결하지 않았습니다. 코어는 특정 백엔드에 의존하지 않습니다.
+
 ## 방향과 범위
 
 독자적인 업무 데이터·UI 계약을 중심으로 개발합니다. 별도 Studio 대신 IntelliJ 플러그인을
@@ -55,7 +62,7 @@ npm run dev
 Nexacro 점진적 도입용 Bridge와 Spring/eGovFrame 연동은 코어 바깥 경계로 계획합니다.
 Effect UI와 Vercel UI SDK는 연구 대상이며 현재 소스가 이식되거나 의존성으로 포함되지 않았습니다.
 
-[개발 헌법](docs/CONSTITUTION.md) · [아키텍처](docs/ARCHITECTURE.md) ·
+[제품 목표·인수 조건](docs/PRODUCT.md) · [개발 헌법](docs/CONSTITUTION.md) · [아키텍처](docs/ARCHITECTURE.md) ·
 [API 계약](docs/API.md) · [로드맵](docs/ROADMAP.md) · [초기 검증 기록](docs/VERIFICATION.md)
 
 ## 다음 개발자·AI 세션

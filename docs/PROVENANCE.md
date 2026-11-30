@@ -18,3 +18,9 @@
 공식 출처: https://www.apache.org/licenses/LICENSE-2.0
 TypeScript 고정 버전 메타데이터: https://registry.npmjs.org/typescript/5.8.3
 연구 후보: https://github.com/Effect-TS/ui · https://github.com/vercel-labs/ui
+
+## E1 계약 연구 (2026-11-30)
+eGovFramework/egovframe-template-simple-backend 커밋 8194e04822d439e204f0a21f2d2840c7ec0ec807의
+Controller/DTO/ResponseCode/pom/application 설정을 읽어 요청·응답 계약만 정리했다.
+소스 이식 없음. 파일 목록/범위는 integrations/egovframe/README.md, 고정값은 target.json에 있다.
+실서버 CI는 원본을 별도 임시 checkout해 실행한다. 저장소에 Java 소스나 배포 바이너리를 복사하지 않는다.

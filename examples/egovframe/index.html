@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stempeed · eGovFrame 연결 실증</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/examples/egovframe/dist/main.js"></script>
+</head>
+<body>
+  <header><a href="/" class="brand">stempeed<span> / eGovFrame integration</span></a><span class="badge">READ-ONLY PROOF</span></header>
+  <main>
+    <p class="eyebrow">OFFICIAL SAMPLE BACKEND · PINNED CONTRACT</p>
+    <h1>실제 백엔드에 연결하는 첫 화면.</h1>
+    <p class="intro">공식 eGovFrame 예제의 게시판 조회를 자체 Dataset에 연결합니다.<br>서버가 없으면 오류를 표시합니다. 가상 데이터를 실제 조회 결과로 대신하지 않습니다.</p>
+    <section aria-labelledby="query-heading">
+      <div class="section-head"><h2 id="query-heading">게시판 조회</h2><span class="badge">E1 · QUERY</span></div>
+      <form id="query" class="section-head">
+        <label>게시판 ID<input id="board-id" name="bbsId" value="BBSMSTR_AAAAAAAAAAAA" pattern="[A-Za-z0-9_]{1,64}" required></label>
+        <label>제목 검색<input id="keyword" name="keyword" maxlength="100" autocomplete="off"></label>
+        <div class="actions"><button type="submit" class="primary">조회</button><button id="cancel" type="button" disabled>조회 취소</button></div>
+      </form>
+      <p id="feedback" class="notice" role="status" aria-live="polite">백엔드를 실행한 뒤 조회하세요. 아직 조회하지 않았습니다.</p>
+      <div class="table-scroll" id="result-region" aria-busy="false"><table><caption class="sr-only">eGovFrame 게시판 조회 결과</caption>
+        <thead><tr><th scope="col">게시물 ID</th><th scope="col">제목</th><th scope="col">작성자</th><th scope="col">등록일</th><th scope="col">조회수</th></tr></thead><tbody id="board-rows"></tbody>
+      </table></div>
+      <div class="section-head"><p id="page" class="notice">조회 결과 없음</p><div class="actions"><button id="previous" disabled>이전</button><button id="next" disabled>다음</button></div></div>
+    </section>
+    <section><div class="section-head"><h2>이번 실증의 범위</h2></div><p class="notice">공개 게시판 읽기 전용입니다. 로그인·수정·저장·첨부파일은 아직 연결하지 않았습니다. 공식 인증이나 전체 eGovFrame 호환을 뜻하지 않습니다.</p><p class="notice">연동 기준: 공식 simple-backend의 8194e048 커밋. 개발 프록시는 지정한 로컬 서버의 /board GET만 전달하며 쿠키·인증정보·쓰기 요청은 전달하지 않습니다.</p></section>
+    <footer>TypeScript · 표준 Fetch/DOM · 자체 Dataset · 외부 런타임 의존성 없음<br>KRDS 테마나 완성형 업무 Grid는 아직 아닙니다.</footer>
+  </main>
+</body>
+</html>

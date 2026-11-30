@@ -15,6 +15,13 @@ tests/                 Node tests and compile-time API contracts
 각 패키지를 `tsc -b`로 자체 `dist/`에 컴파일한다. 예제는 그 출력 모듈을 직접 사용한다.
 임의 VDOM·반응성 엔진·컴포넌트 DSL은 아직 없다. 예제 DOM 코드를 범용 렌더러라고 부르지 않는다.
 
+## 초기 eGovFrame 실증 경계
+
+`examples/egovframe`은 공식 simple-backend 고정 커밋의 공개 게시판 GET DTO를 검증해
+기존 Dataset에 담는 예제다. 별도 런타임 패키지나 범용 Transaction API가 아니다.
+`scripts/egov-proxy.mjs`는 임의 목적지가 아닌 선택한 루프백 origin의 /board GET만 허용하는 개발 도구다.
+인증·토큰·쓰기 중계 기능이 없으며 운영 프록시로 쓰지 않는다. 구현/검증 범위는 ADR-0005와 PRODUCT/E1에 기록한다.
+
 ## 상태와 생명주기
 Dataset가 업무 값과 원본을 소유한다. 읽기 결과는 불변 스냅샷이며 수정은 메서드로만 한다.
 네이티브 입력은 조합 중인 문자열·포커스 같은 일시적인 UI 상태만 가진다.

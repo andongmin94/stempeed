@@ -1,0 +1,73 @@
+name: eGovFrame read integration
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: egov-read-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  official-backend:
+    name: Pinned official backend read proof
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: eGovFramework/egovframe-template-simple-backend
+          ref: 8194e04822d439e204f0a21f2d2840c7ec0ec807
+          path: .integration/egov-backend
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: .integration/egov-backend/pom.xml
+      - name: Verify pinned fixture and build upstream unchanged
+        shell: bash
+        run: |
+          expected=$(node -p "JSON.parse(require('fs').readFileSync('integrations/egovframe/target.json','utf8')).commit")
+          test "$(git -C .integration/egov-backend rev-parse HEAD)" = "$expected"
+          mvn -B --no-transfer-progress -f .integration/egov-backend/pom.xml -DskipTests package
+      - name: Run real HTTP read proof against disposable HSQL backend
+        shell: bash
+        run: |
+          set -euo pipefail
+          export EGOV_JWT_SECRET=$(openssl rand -hex 32)
+          export EGOV_CRYPTO_KEY=$(openssl rand -hex 16)
+          export EGOV_BASE_URL=http://127.0.0.1:8080
+          export EGOV_EVIDENCE_PATH="$RUNNER_TEMP/egov-read-proof.json"
+          jar=$(find .integration/egov-backend/target -maxdepth 1 -name '*.jar' ! -name '*sources*' ! -name '*javadoc*' | head -n 1)
+          test -n "$jar"
+          java -jar "$jar" --server.address=127.0.0.1 --server.port=8080 > "$RUNNER_TEMP/egov-backend.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          ready=0
+          for attempt in $(seq 1 90); do
+            kill -0 "$pid"
+            if curl --silent --fail --max-time 2 'http://127.0.0.1:8080/board?bbsId=BBSMSTR_AAAAAAAAAAAA&pageIndex=1&searchCnd=0&searchWrd=' > /dev/null; then ready=1; break; fi
+            sleep 2
+          done
+          test "$ready" = 1
+          npm run test:egov:live
+      - name: Preserve proof result (never personnel data or tokens)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: egov-read-proof
+          path: ${{ runner.temp }}/egov-read-proof.json
+          if-no-files-found: warn
+          retention-days: 7

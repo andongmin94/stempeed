@@ -10,3 +10,6 @@ test-results/
 *.tsbuildinfo
 *.log
 .idea/
+.integration/
+files/
+log/

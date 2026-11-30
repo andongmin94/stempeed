@@ -1,0 +1,9 @@
+{
+  "repository": "eGovFramework/egovframe-template-simple-backend",
+  "commit": "8194e04822d439e204f0a21f2d2840c7ec0ec807",
+  "sourceVersion": "5.1.0",
+  "java": "17",
+  "boardId": "BBSMSTR_AAAAAAAAAAAA",
+  "readEndpoint": "/board",
+  "scope": "Public board list only; not a claim of release-wide compatibility or certification"
+}
