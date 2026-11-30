@@ -28,3 +28,20 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run check
+      - name: Record the exact verified source tree
+        if: matrix.os == 'ubuntu-latest'
+        shell: bash
+        run: |
+          git archive --format=zip --output="$RUNNER_TEMP/stempeed-source.zip" HEAD
+          git rev-parse HEAD 'HEAD^{tree}' > "$RUNNER_TEMP/source-revision.txt"
+      - name: Retain reproducible handoff snapshot
+        if: matrix.os == 'ubuntu-latest'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: verified-source
+          path: |
+            ${{ runner.temp }}/stempeed-source.zip
+            ${{ runner.temp }}/source-revision.txt
+          retention-days: 3
+          if-no-files-found: error
+          compression-level: 0
