@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Loopback development adapter, NOT a production identity/session service.
 import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { ssoGateway } from '../integrations/sso/authorization-code.mjs';
+import { assignmentAssistant } from '../integrations/assistant/approval.mjs';
 import { parseAssignmentRows } from '../examples/egovframe/dist/assignments-client.js';
 
 const cookieName = 'stempeed_dev_session';
@@ -88,6 +90,9 @@ async function readLogin(request, signal) {
 
 function clearToken(session) {
   session.token = undefined;
+  session.userId = undefined;
+  session.grant = undefined;
+  session.sso = undefined;
   session.editorAccess?.abort();
   session.editorAccess = undefined;
 }
@@ -170,9 +175,11 @@ async function handleEditorResource(request, response, article, session, backend
 }
 
 /** Bounded local session vault for authentication and the opt-in article bridge. */
-export function createAuthHandler({ backend, timeoutMs = 8000, ttlMs = 1800000, maxSessions = 64, editor = false } = {}) {
+export function createAuthHandler({ backend, timeoutMs = 8000, ttlMs = 1800000, maxSessions = 64, editor = false, sso, assistantAudit } = {}) {
   if (!Number.isSafeInteger(ttlMs) || ttlMs < 1 || ttlMs > 1800000 || !Number.isSafeInteger(maxSessions) || maxSessions < 1 || maxSessions > 256) throw new RangeError('Invalid development session limits');
   const sessions = new Map();
+  const gateway = sso && ssoGateway(sso);
+  const assistant = editor && assistantAudit && assignmentAssistant(assistantAudit);
   let closed = false;
   // Global as well as per-session limits: creating a new anonymous session does not reset the burst cap.
   let loginWindow = 0; let loginAttempts = 0;
@@ -192,7 +199,9 @@ export function createAuthHandler({ backend, timeoutMs = 8000, ttlMs = 1800000, 
     const endpoint = path.slice('/api/egov/auth/'.length);
     const article = editor && /^articles\/([A-Za-z0-9_-]{1,64})\/([1-9]\d*)$/.exec(endpoint);
     const assignments = editor && endpoint === 'assignments';
-    if ((!article && !assignments && !['session', 'login', 'logout'].includes(endpoint)) ||
+    const ssoRequest = gateway && ['sso/start', 'sso/finish'].includes(endpoint);
+    const approval = assistant && endpoint === 'assistant/approve';
+    if ((!article && !assignments && !ssoRequest && !approval && !['session', 'login', 'logout'].includes(endpoint)) ||
         (article && !Number.isSafeInteger(Number(article[2]))) || url.search) {
       reply(response, 404, { error: 'not_found' }); return;
     }
@@ -228,6 +237,19 @@ export function createAuthHandler({ backend, timeoutMs = 8000, ttlMs = 1800000, 
       remove(id); setCookie(response, '', 0); reply(response, 200, { authenticated: false }); return;
     }
     if (session.controller) { reply(response, 409, { error: 'auth_busy' }); return; }
+    if (approval) {
+      try {
+        const body = await readRequestJson(request, AbortSignal.timeout(timeoutMs), 256);
+        if (sessions.get(id) !== session || !equal(csrf, session.csrf) || !session.token || session.expires <= Date.now()) {
+          reply(response, 401, { error: 'not_authenticated' }); return;
+        }
+        const status = assistant.approve(session, sessions, body?.code);
+        reply(response, status, { approved: status === 200 });
+      } catch (error) { reply(response, error.message === 'invalid_body' ? 400 : 503, { approved: false }); }
+      return;
+    }
+    if (ssoRequest && session.token) { reply(response, 409, { error: 'already_authenticated' }); return; }
+    if (endpoint === 'sso/start') { reply(response, 200, { url: gateway.start(session, local) }); return; }
     if (article || assignments) {
       const reference = article ? { boardId: article[1], articleId: Number(article[2]) } : undefined;
       await handleEditorResource(request, response, reference, session, backend, timeoutMs);
@@ -236,7 +258,7 @@ export function createAuthHandler({ backend, timeoutMs = 8000, ttlMs = 1800000, 
     if (endpoint === 'session' && !session.token) {
       reply(response, 200, { authenticated: false, csrf: session.csrf }); return;
     }
-    if (endpoint === 'login') {
+    if (endpoint === 'login' || endpoint === 'sso/finish') {
       if (Date.now() - loginWindow >= 60000) { loginWindow = Date.now(); loginAttempts = 0; }
       if (Date.now() - session.window >= 60000) { session.window = Date.now(); session.attempts = 0; }
       if (session.attempts >= 5 || loginAttempts >= 20) {
@@ -270,6 +292,12 @@ export function createAuthHandler({ backend, timeoutMs = 8000, ttlMs = 1800000, 
         if (!current()) throw new Error('session_changed');
         session.token = token;
         session.editorAccess = new AbortController();
+      } else if (endpoint === 'sso/finish') {
+        const fields = await readRequestJson(request, controller.signal, 4096);
+        const token = await gateway.exchange(session, local, fields, controller.signal, jsonResponse);
+        if (!current()) throw new Error('session_changed');
+        session.token = token;
+        session.editorAccess = new AbortController();
       }
       const result = await upstream('/auth/me', { headers: { Cookie: `ACCESS_TOKEN=${session.token}` } });
       const data = await jsonResponse(result);
@@ -277,7 +305,8 @@ export function createAuthHandler({ backend, timeoutMs = 8000, ttlMs = 1800000, 
       if (data.resultCode !== '200') throw new Error('invalid_response');
       const user = userOf(data.resultVO);
       if (!current()) throw new Error('session_changed');
-      if (endpoint === 'login') {
+      session.userId = user.id;
+      if (endpoint === 'login' || endpoint === 'sso/finish') {
         // Rotate both identifiers after authentication; the old anonymous handle is invalid.
         sessions.delete(id); id = random(); session.csrf = random(); sessions.set(id, session);
         setCookie(response, id, session.expires - Date.now());
@@ -288,7 +317,7 @@ export function createAuthHandler({ backend, timeoutMs = 8000, ttlMs = 1800000, 
       if (error.message === 'not_authenticated' && endpoint === 'session' && current()) {
         reply(response, 200, { authenticated: false, csrf: session.csrf });
       } else {
-        const status = controller.signal.aborted ? 504 : ['invalid_login', 'invalid_body'].includes(error.message) || error instanceof SyntaxError ? 400 :
+        const status = controller.signal.aborted ? 504 : ['invalid_login', 'invalid_body', 'invalid_sso'].includes(error.message) || error instanceof SyntaxError ? 400 :
           error.message === 'not_authenticated' ? 401 : error.message === 'session_changed' ? 409 : 502;
         reply(response, status, { error: status === 400 ? 'invalid_login' : status === 401 ? 'not_authenticated' : 'auth_unavailable' });
       }
@@ -297,5 +326,17 @@ export function createAuthHandler({ backend, timeoutMs = 8000, ttlMs = 1800000, 
       session.controller = undefined;
     }
   }
-  return { handle, close };
+  async function redeem(request, response) {
+    if (!assistant) { reply(response, 404, { error: 'not_found' }); return; }
+    if (request.method !== 'POST' || request.headers.origin || request.headers['sec-fetch-site'] || request.headers.cookie) {
+      reply(response, 403, { error: 'approval_required' }); return;
+    }
+    sweep();
+    try {
+      const match = /^Bearer ([a-f0-9]{64})$/.exec(request.headers.authorization ?? '');
+      const result = await assistant.redeem(match?.[1], sessions, backend, timeoutMs, jsonResponse);
+      reply(response, result ? 200 : 403, result ?? { error: 'approval_required' });
+    } catch { reply(response, 503, { error: 'summary_unavailable' }); }
+  }
+  return { handle, close, redeem };
 }

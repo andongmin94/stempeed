@@ -15,6 +15,7 @@
         <Button id="HostLogin" taborder="7" left="760" top="56" width="86" height="36" text="로그인" onclick="loginHost" visible="false"/>
         <Button id="HostLogout" taborder="8" left="854" top="56" width="104" height="36" text="로그아웃" onclick="logoutHost" visible="false"/>
         <Button id="HostAuthRefresh" taborder="9" left="854" top="112" width="104" height="40" text="세션 확인" onclick="refreshHostSession" visible="false"/>
+        <Button id="HostSso" taborder="10" left="760" top="8" width="198" height="36" text="기관 SSO 로그인 (새 탭)" onclick="openHostSso" visible="false"/>
         <Static id="HostAuthStatus" left="622" top="112" width="222" height="40" text="인증 상태 확인 중" accessibilityrole="status" visible="false"/>
       </Layout>
     </Layouts>
@@ -61,6 +62,12 @@ this.initHostAuth = function() {
             form.HostLogout.set_visible(true);
             form.HostAuthRefresh.set_visible(true);
             form.HostAuthStatus.set_visible(true);
+            hostWindow.fetch("/sso/", {method: "HEAD", credentials: "omit", redirect: "error"})
+                .then(function(response) {
+                    if (form.hostWindow === hostWindow && response.ok) form.HostSso.set_visible(true);
+                }, function() {
+                    if (form.hostWindow === hostWindow) form.HostSso.set_visible(false);
+                });
             form.onSessionExpired = function() { form.refreshHostSession(); };
             hostWindow.addEventListener("stempeed-session-expired", form.onSessionExpired);
             form.refreshHostSession();
@@ -95,6 +102,11 @@ this.renderHostAuth = function(message) {
 
 this.submitHostAuth = function(field, event) {
     if (event.keycode === 13) this.loginHost();
+};
+
+this.openHostSso = function() {
+    var origin = this.boardOrigin();
+    if (origin) system.execDefaultBrowser(origin + "/sso/");
 };
 
 this.loginHost = function() {

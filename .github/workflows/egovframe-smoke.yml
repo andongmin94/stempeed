@@ -79,6 +79,9 @@ jobs:
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           node scripts/smoke-egovframe.mjs
+          if [[ "$STEMPEED_EGOV_EDITOR" == 1 ]]; then
+            STEMPEED_PILOT_TEST_JAVA="$STEMPEED_EGOV_BACKEND" node --test tests/adoption.test.mjs
+          fi
       - name: Retain evidence (contains no response bodies or credentials)
         if: success()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

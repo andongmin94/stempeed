@@ -66,14 +66,20 @@ function reply(response, status, error) {
 }
 
 /** Loopback development bridge for public board reads and explicitly enabled authenticated routes. */
-export function createEgovDevServer({ backend, nexacroHostOrigin, nexacroWreDir, timeoutMs = 8000, auth = false, editor = false, authOptions = {}, authTests = false } = {}) {
+export function createEgovDevServer({ backend, nexacroHostOrigin, nexacroWreDir, timeoutMs = 8000, auth = false, editor = false, authOptions = {}, authTests = false, sso, assistantAudit } = {}) {
   const origin = backendOrigin(backend);
   const frameHost = backendOrigin(nexacroHostOrigin);
   const wre = nexacroWreDir === undefined ? undefined : realpathSync.native(nexacroWreDir);
   if (wre && !statSync(wre).isDirectory()) throw new TypeError('Nexacro WRE output must be a directory');
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120000) throw new RangeError('Invalid proxy timeout');
   const editing = Boolean(auth && editor && origin);
-  const authentication = auth ? createAuthHandler({ ...authOptions, backend: origin, timeoutMs, editor: editing }) : undefined;
+  const authentication = auth ? createAuthHandler({ ...authOptions, backend: origin, timeoutMs, editor: editing, sso, assistantAudit }) : undefined;
+  const optional = new Map();
+  if (auth && origin && sso) {
+    for (const path of ['/sso/', '/sso/return']) optional.set(path, ['integrations/sso/login.html', 'text/html; charset=utf-8']);
+  }
+  if (editing && assistantAudit) optional.set('/assistant/', ['integrations/assistant/approve.html', 'text/html; charset=utf-8']);
+  if (optional.size) optional.set('/integration-actions.js', ['integrations/sso/browser-actions.js', 'text/javascript; charset=utf-8']);
   const server = createServer(async (request, response) => {
     response.setHeader('X-Content-Type-Options', 'nosniff');
     response.setHeader('Cache-Control', 'no-store');
@@ -82,8 +88,9 @@ export function createEgovDevServer({ backend, nexacroHostOrigin, nexacroWreDir,
     const address = server.address();
     const host = `127.0.0.1:${address?.port}`;
     const local = `http://${host}`;
+    const ssoLanding = optional.has('/sso/return') && request.method === 'GET' && request.url?.split('?')[0] === '/sso/return';
     if (request.headers.host !== host || (request.headers.origin && request.headers.origin !== local) ||
-        request.headers['sec-fetch-site'] === 'cross-site') {
+        (request.headers['sec-fetch-site'] === 'cross-site' && !ssoLanding)) {
       reply(response, 403, 'origin_rejected'); return;
     }
     let url;
@@ -101,6 +108,9 @@ export function createEgovDevServer({ backend, nexacroHostOrigin, nexacroWreDir,
         response.end(content);
       } catch { reply(response, 503, 'build_required'); }
       return;
+    }
+    if (authentication && optional.has('/assistant/') && url.pathname === '/api/assistant/redeem' && !url.search) {
+      await authentication.redeem(request, response); return;
     }
     if (authentication && url.pathname.startsWith('/api/egov/auth/')) {
       await authentication.handle(request, response, url, local); return;
@@ -159,7 +169,7 @@ export function createEgovDevServer({ backend, nexacroHostOrigin, nexacroWreDir,
       }
       return;
     }
-    const route = routes.get(url.pathname);
+    const route = optional.get(url.pathname) ?? routes.get(url.pathname);
     const boardWork = url.pathname === '/board-work';
     if (!route || (boardWork && !(wre && editing))) { reply(response, 404, 'not_found'); return; }
     try {
@@ -168,6 +178,10 @@ export function createEgovDevServer({ backend, nexacroHostOrigin, nexacroWreDir,
       if (boardWork || url.pathname === '/') {
         const articleEditor = await readFile(resolve(root, 'examples/egovframe/article-editor.html'), 'utf8');
         body = content.toString('utf8').replace('<!-- article-editor -->', () => articleEditor);
+        const actions = [];
+        if (!boardWork && optional.has('/sso/')) actions.push('<a href="/sso/">기관 SSO 로그인</a>');
+        if (optional.has('/assistant/')) actions.push('<a href="/assistant/" target="_blank" rel="noopener">도구의 배정표 조회 승인</a>');
+        if (actions.length) body = body.replace('<!-- work-menu -->', () => '<nav aria-label="연동">' + actions.join(' · ') + '</nav><!-- work-menu -->');
         if (editing) {
           const main = boardWork ? '<main data-host-session="true" data-article-editor="enabled" ' : '<main data-article-editor="enabled" ';
           const [menu, assignments] = await Promise.all(['work-menu', 'assignments'].map(name =>
@@ -200,6 +214,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     nexacroWreDir: process.env.STEMPEED_NEXACRO_WRE_DIR,
     auth: process.env.STEMPEED_EGOV_AUTH === '1',
     editor: process.env.STEMPEED_EGOV_EDITOR === '1',
+    assistantAudit: process.env.STEMPEED_ASSISTANT_AUDIT,
+    sso: process.env.STEMPEED_SSO_ISSUER ? {
+      issuer: process.env.STEMPEED_SSO_ISSUER, authorize: process.env.STEMPEED_SSO_AUTHORIZE,
+      token: process.env.STEMPEED_SSO_TOKEN, clientId: process.env.STEMPEED_SSO_CLIENT_ID,
+    } : undefined,
   });
   server.on('error', error => { console.error(error.message); process.exitCode = 1; });
   server.listen(port, '127.0.0.1', () => console.log(`Stempeed eGovFrame example: http://127.0.0.1:${port}`));
