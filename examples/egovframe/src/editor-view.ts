@@ -18,6 +18,10 @@ const messages: Record<Exclude<EditorOutcome, 'disposed'>, string> = {
   reconcile: '서버 게시물과 현재 초안을 비교하세요. 확인하면 수정한 부분은 초안으로 유지됩니다.',
 };
 
+function textareaValue(value: string | undefined): string {
+  return value?.replace(/\r\n?/g, '\n') ?? '';
+}
+
 /** DOM and composition state for the opt-in single-article example. */
 export function mountEditor(root: HTMLElement, client: ArticleEditor, onUnauthorized?: () => void): {
   readonly open: (ref: ArticleRef) => Promise<void>;
@@ -56,6 +60,7 @@ export function mountEditor(root: HTMLElement, client: ArticleEditor, onUnauthor
 
   function render(): void {
     const article = client.visible ? client.article : undefined;
+    const bodyValue = textareaValue(article?.body);
     const remote = client.remote;
     root.setAttribute('aria-busy', String(client.busy));
     form.hidden = !article;
@@ -64,13 +69,13 @@ export function mountEditor(root: HTMLElement, client: ArticleEditor, onUnauthor
     if (draft.textContent !== summary) draft.textContent = summary;
     if (!article) composing.clear();
     const compositionChanged = (composing.has(title) && title.value !== article?.title) ||
-      (composing.has(body) && body.value !== article?.body);
+      (composing.has(body) && body.value !== bodyValue);
     const unsaved = client.dirty || client.saving || compositionChanged;
     root.dataset['unsaved'] = String(unsaved);
     if (unsaved) window.addEventListener('beforeunload', confirmLeave);
     else window.removeEventListener('beforeunload', confirmLeave);
     if (!composing.has(title) && title.value !== (article?.title ?? '')) title.value = article?.title ?? '';
-    if (!composing.has(body) && body.value !== (article?.body ?? '')) body.value = article?.body ?? '';
+    if (!composing.has(body) && body.value !== bodyValue) body.value = bodyValue;
     title.disabled = body.disabled = !client.canEdit;
     save.disabled = !client.canSave || composing.size > 0;
     refresh.disabled = !client.canRefresh || composing.size > 0;
@@ -98,16 +103,25 @@ export function mountEditor(root: HTMLElement, client: ArticleEditor, onUnauthor
     if (!scope.disposed && outcome !== 'disposed') report(outcome);
     return outcome;
   }
+  function edit(key: 'title' | 'body', value: string): void {
+    if (key === 'body') {
+      // The textarea exposes LF. Undoing to the displayed baseline restores the server's exact body.
+      const baseline = client.baseline?.body;
+      if (baseline !== undefined && value === textareaValue(baseline)) value = baseline;
+      else if (value === textareaValue(client.article?.body)) return;
+    }
+    client.edit(key, value);
+  }
   for (const [key, field] of [['title', title], ['body', body]] as const) {
     listen(field, 'compositionstart', () => { composing.add(field); render(); });
     listen(field, 'compositionend', () => {
       composing.delete(field);
-      client.edit(key, field.value);
+      edit(key, field.value);
       render();
     });
     listen(field, 'input', event => {
       if (event instanceof InputEvent && event.isComposing) composing.add(field);
-      if (!composing.has(field)) client.edit(key, field.value);
+      if (!composing.has(field)) edit(key, field.value);
       render();
     });
   }
@@ -138,8 +152,8 @@ export function mountEditor(root: HTMLElement, client: ArticleEditor, onUnauthor
     },
     render,
     finishComposition() {
-      if (composing.has(title)) client.edit('title', title.value);
-      if (composing.has(body)) client.edit('body', body.value);
+      if (composing.has(title)) edit('title', title.value);
+      if (composing.has(body)) edit('body', body.value);
       composing.clear();
     },
     dispose: () => scope.dispose(),

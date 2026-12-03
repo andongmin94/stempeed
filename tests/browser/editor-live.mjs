@@ -59,7 +59,7 @@ export async function exerciseArticleForm(reloaded) {
       const headers = { 'X-Stempeed-Request': '1' };
       const session = await (await fetch('/api/egov/auth/session', { headers })).json();
       const current = await (await fetch(path, { headers })).json();
-      const otherBody = '다른 편집자가 먼저 저장한 본문';
+      const otherBody = '다른 편집자가 먼저 저장한 본문\r\n둘째 줄';
       const second = await fetch(path, { method: 'PATCH', headers: {
         ...headers, 'X-Stempeed-CSRF': session.csrf, 'Content-Type': 'application/json',
         'If-Match': '"' + current.version + '"',
@@ -74,8 +74,22 @@ export async function exerciseArticleForm(reloaded) {
       await wait(() => find('#article-editor').dataset.editorState === 'reconcile' &&
         find('#article-server-body').textContent === otherBody && find('#article-body').value === laterBody);
       find('#article-discard').click();
-      await wait(() => find('#article-body').value === otherBody);
+      const body = find('#article-body');
+      await wait(() => body.value === otherBody.replace('\r\n', '\n'));
       expectLeaveGuard('discard_conflict_allows_leave', false);
+      body.focus();
+      body.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+      expectLeaveGuard('unchanged_composition_on_crlf_allows_leave', false);
+      body.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+      expectLeaveGuard('ended_composition_on_crlf_keeps_baseline', false);
+      const originalBody = body.value;
+      body.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+      input('#article-body', `${originalBody} 새 초안`);
+      body.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: ' 새 초안' }));
+      expectLeaveGuard('committed_composition_on_crlf_blocks_leave', true);
+      body.value = originalBody;
+      body.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'historyUndo' }));
+      expectLeaveGuard('restored_crlf_body_keeps_baseline', false);
       stage = 'other_account';
       find('#authentication [data-logout]').click();
       await wait(() => find('#authentication').dataset.authState === 'anonymous');
@@ -117,9 +131,24 @@ export async function exerciseArticleForm(reloaded) {
       find('#article-save').click();
       input('#article-body', laterBody);
       expectLeaveGuard('edit_during_save_blocks_leave', true);
+      stage = 'composition_during_save';
+      const body = find('#article-body');
+      const composingBody = `${laterBody} ㅎ`;
+      body.focus();
+      body.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+      body.value = composingBody;
+      body.setSelectionRange(4, 6, 'backward');
+      body.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true }));
+      if (find('#article-editor').getAttribute('aria-busy') !== 'true') throw new Error(stage);
+      await wait(() => find('#article-editor').dataset.editorState === 'saved');
+      if (body.value !== composingBody || document.activeElement !== body || body.selectionStart !== 4 ||
+          body.selectionEnd !== 6 || body.selectionDirection !== 'backward' || !find('#article-save').disabled) throw new Error(stage);
+      checks++;
       stage = 'newer_input';
-      await wait(() => find('#article-editor').dataset.editorState === 'saved' &&
-        find('#article-body').value === laterBody && !find('#article-save').disabled);
+      const completedBody = `${laterBody} 한글`;
+      body.value = completedBody;
+      body.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '한글' }));
+      await wait(() => body.value === completedBody && document.activeElement === body && !find('#article-save').disabled);
       expectLeaveGuard('newer_draft_after_save_blocks_leave', true);
       find('#article-discard').click();
       stage = 'discard_newer_input';

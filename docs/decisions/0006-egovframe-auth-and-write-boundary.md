@@ -52,6 +52,7 @@ CSRF 설계 검토: https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Re
 - GET과 성공한 PATCH는 `{boardId, articleId, title, body, version}`과 강한 ETag를 반환한다. `version`은 0부터 시작하는 10진 문자열이다. PATCH에는 JSON `{title, body}`와 큰따옴표로 감싼 버전의 `If-Match`가 필요하다. 제목은 100, 본문은 4,000 UTF-16 코드 단위까지이며 각각 공백 이외의 문자를 포함해야 한다. 버전 조건 누락은 428, 버전 불일치는 412다.
 - 단일 SQL UPDATE가 사용 여부·권한·버전을 함께 검사하고 제목과 본문만 갱신한다. HSQL 트리거는 제목 또는 본문 UPDATE에 맞춰 `STEMPEED_VERSION`을 증가시킨다. 기존 PUT의 변경도 다음 PATCH에서 감지되지만, 기존 PUT 자체에는 버전 조건이 없어 뒤늦게 도착하면 최신 값을 덮어쓸 수 있다.
 - 화면은 제출한 제목·본문과 새 버전이 확인된 응답을 기준으로 반영하고 저장 중 추가된 입력은 유지한다. 412 또는 전달 결과가 불확실한 경우 재전송을 보류한다. GET으로 서버 값을 비교하고 기준이 달라졌으면 사용자가 초안을 검토한다. [실행 안내](../../integrations/egovframe/README.md#선택적-게시글-편집-실행)
+- 본문 입력란은 브라우저의 LF 줄바꿈으로 표시한다. 조합을 취소하거나 입력을 되돌려 표시값이 서버 기준과 같아지면 Dataset은 서버가 보낸 원래 줄바꿈을 유지한다. 제목만 수정해 저장할 때도 본문의 원본 줄바꿈이 보존된다.
 
 ## Nexacro Desktop WRE 24.0.0.600과 공유하는 개발 세션
 
