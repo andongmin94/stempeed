@@ -10,6 +10,8 @@ TypeScript와 웹 표준으로 만드는 독립적인 오픈소스 엔터프라�
 
 ## 지금 실행되는 것
 
+게시판과 업무 배정표에는 공공 서비스·고밀도 업무 테마와 XLSX 가져오기·내보내기, 조회 결과 인쇄가 있습니다. 기존 Desktop FDL 2.1 화면은 지원 컨트롤을 HTML로 옮기고 수동 이전 항목을 확인할 수 있습니다. 기관 연동 시험용 SSO, 승인형 MCP 집계와 Linux 폐쇄망 설치는 각각 켜서 사용합니다. [테마](integrations/egovframe/THEMES.md) · [배정표 파일·인쇄](integrations/egovframe/README.md) · [화면 전환과 IDE](tools/xfdl/README.md) · [SSO와 MCP](integrations/sso/README.md) · [폐쇄망 설치](tools/offline/README.md)
+
 - `@stempeed/data`: 스칼라 행, 원본 보존, 추가·수정·삭제 추적, 로컬 확정·취소, 구독, 선택적 열 스키마와 외부 입력 검증.
 - `@stempeed/core`: 리소스를 역순으로 한 번씩 해제하는 `Scope`.
 - `examples/workbench`: 가상 구성원 편집, 이름/부서 입력 검증, 초안 보존, 오류 설명, 키보드 취소/반영.

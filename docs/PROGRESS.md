@@ -1,6 +1,6 @@
 # 현재 상태
 
-현재: **pre-alpha 0.0.0 / 같은 로그인으로 게시판 편집과 업무 배정표의 다중 행 저장**.
+현재: **pre-alpha 0.0.0 / 업무 테마·XFDL 전환·Excel/인쇄·IDE·승인형 MCP·SSO 시험 연동·오프라인 설치**.
 후속 개발 기준은 `main`이다. ADR-0003의 스키마 공개 API는 제안 단계다.
 
 ## 실제 구현
@@ -20,6 +20,18 @@ Nexacro 24 Desktop WRE용 합성 폼 안에서 공개 목록을 열어 검색·�
 업무 메뉴에서 두 화면을 탭으로 열고, 돌아올 때 검색어·초안·편집 위치를 유지한다. 배정표는 업무명과 선택 입력인 예상 시간을 검증하며 키보드 셀 편집, 사각 범위 복사·붙여넣기, 가상 스크롤을 제공한다. 서버는 변경 배치 전체의 권한·행 버전을 확인한 뒤 한 트랜잭션으로 저장한다.
 
 ## 검증
+
+### 6~10번 연동과 도입 시험
+
+- Windows에서 `npm run check` 250/250개, `node scripts/smoke-browser.mjs` 31/31개 통과. Windows Chrome 158.0.8127.91에서 게시글 47개, 테마·배정표 39개, 5,000행 가상화 26개를 확인했다. 390px 화면에서 테마를 키보드로 바꾸면 포커스가 유지되고 행 높이가 52px와 34px로 바뀐다. [KRDS 가이드 적용 기록](../integrations/egovframe/THEMES.md)
+- `node tools/xfdl/compare.mjs <변환 HTML> <WRE 디렉터리>`로 Nexacro 24.0.0.600 원본 합성 폼과 변환한 화면의 전체·제목 일치·미일치 결과가 12/1/0건으로 일치했다. VS Code 1.144.1에서 작업 실행·편집·저장 후 내장 브라우저 탭의 자동 갱신을 확인했다. Windows IntelliJ IDEA 2026.3에서 HTML을 저장하면 기존 Chrome 미리보기가 갱신됐다. IntelliJ 도구 모음의 공유 실행 구성 시작은 수동 확인 대상으로 남았다.
+- `exerciseAssignmentFiles`의 Chrome/Java/HSQL 검사 52개 통과. 실제 내려받은 XLSX를 openpyxl 3.1.5로 읽고 두 행을 수정해 다시 가져오자 한 번의 저장으로 두 필드 값과 버전 증가가 확인됐다. 필터를 적용해 인쇄한 PDF의 1쪽 본문을 pypdf로 확인했다. 조회 실패 시 미저장 초안이 유지되고, 다른 탭에서 로그아웃한 직후에는 XLSX·인쇄 모두 차단됐다. Microsoft Excel 데스크톱은 실행하지 않았다.
+- 새로 생성한 Windows WRE에서 합성 발급자의 SSO를 거쳐 Java가 검증한 일반 계정으로 배정표를 열었다. 별도 비밀번호 입력 없이 본인 행 두 건이 나타났다. 승인 UI를 거쳐 건수 2와 예상 시간 합계 3을 확인했고, 재사용은 403, 호스트 로그아웃 뒤에는 익명 상태였다. `node --test tests/adoption.test.mjs`는 실제 MCP stdio 프로세스로 1회 승인·재사용·로그아웃·감사, 세션과 발급자 검사를 확인한다. 기관 IdP와 기관 원본 폼은 제공되지 않았다.
+- Windows에서 별도 Maven 캐시로 Java 17 `mvn -o -B -ntp -Dtest=StempeedArticleEditorTest,StempeedAssignmentsTest package` 11/11개 통과. 생성한 JAR를 두 번 기동해 두 번 모두 인증과 본인 배정 조회를 확인했다. 파일 HSQL 선택 빌드의 14개 검사도 통과했다. 복원한 별도 카탈로그는 버전 1·17시간을 반환했고, 분기본의 버전 2·43시간을 전제로 보낸 PATCH는 412였다. [DB 복구 명령](../integrations/egovframe/RECOVERY.md)
+- Windows 실제 두벌식 재시험에서 Edge/Nexacro 편집 창과 본문 포커스, 오른쪽 Alt 입력은 확인했다. 저장 중 자동화가 입력을 중단했고 재확인한 전면 창이 시험 대상과 달라 조합 키를 보내지 않았다. OS 두벌식 실기는 남아 있다.
+- WSL Ubuntu 26.04 x64에서 Node 24.21.0을 포함한 두 키트를 준비했다. `unshare -n`에서 루프백만 켜고 `bash tools/offline/deploy.sh install`로 빈 경로에 `c786ddf`를 설치한 뒤 `6a47202`로 업데이트했다. 각 버전의 오프라인 검사 241/241, 250/250개가 통과했다. 변조한 반입본 거절 뒤에도 활성 커밋은 유지됐다. `activate`로 이전 버전 복귀·신버전 재활성화 후 HTTP 응답을 확인했다. 교체용 심볼릭 링크에서 서버가 시작되지 않던 문제도 수정했다. [정확한 준비·설치·복귀 명령](../tools/offline/README.md)
+
+### 앞선 업무 흐름 검증
 Windows에서 `npm run check` 241/241개, `node scripts/smoke-browser.mjs` 31/31개를 통과했다. 고정한 eGovFrame 5.1.0 소스와 Java 17/HSQL에서 `mvn -B -ntp -Dtest=StempeedArticleEditorTest,StempeedAssignmentsTest package` 11/11개를 통과했다. 일반 계정은 두 행을 조회했고 관리자는 243행을 저장한 뒤 값을 다시 읽었다. 한 행에 권한이 없거나 오래된 버전이면 배치 전체가 롤백되어 원본과 버전이 유지됐다.
 
 Windows Chrome 158과 새로 생성한 Nexacro 24.0.0.600 폼에서 배정표만 수정한 상태로 호스트 닫기를 확인했다. 취소하면 초안과 화면이 남았고, 닫기를 확정하면 원래 메모 입력란과 선택 범위가 복원됐다. 별도의 편집 표 시험에서 합성 5,000행을 스크롤할 때 측정 지점별로 DOM에 13·12·18행을 유지했다. 셀 편집 중 탭 닫기를 취소하거나 다른 탭을 다녀와도 입력값·포커스·선택 범위가 유지됐다.
@@ -78,8 +90,8 @@ Linux Node22.16.0/npm10.9.2/사전 설치 TypeScript5.8.3 사용. 오프라인 n
 자세한 실행 범위는 `verification/G1b-auth.md`, 조회 기록은 `verification/G1a-egovframe.md`다.
 
 ## 아직 없는 것
-정식 공개 Transaction/Grid/Form API, 기관 Nexacro SSO 연동, KRDS 테마/준수, IDE·Excel·리포트·MCP,
-운영 인증/SSO·폐쇄망 재현 빌드·지원 체계·LTS·인증/공식 채택.
+정식 공개 Transaction/Grid/Form API, 실제 기관 계정·업무 화면을 사용한 인수, 전체 KRDS 준수 검토,
+기관 운영망 업데이트·복구 실증, LTS·인증·공식 채택.
 Windows 기본 한글 입력기 실기와 전체 화면의 접근성 감사는 남았다.
 런타임 외부 의존성은 없으며 패키지는 미게시 상태다.
 

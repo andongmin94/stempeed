@@ -30,7 +30,7 @@ cd /srv/stempeed/current/app
 bash /transfer/stempeed-kit/deploy.sh activate /srv/stempeed "$PREVIOUS_COMMIT"
 ```
 
-앱 복귀는 애플리케이션 소스와 Node 버전에 적용된다. 스키마와 업무 데이터의 복구 시점은 DB 백업에서 선택한다. 설치 루트가 유실되면 보관한 키트와 승인된 해시로 빈 설치 경로에 다시 설치한다. 로컬 예제는 재기동 시 세션과 미사용 도구 승인을 폐기한다.
+앱 복귀는 애플리케이션 소스와 Node 버전에 적용된다. 스키마와 업무 데이터의 복구 시점은 DB 백업에서 선택한다. 설치 루트가 유실되면 보관한 키트와 승인된 해시로 빈 설치 경로에 다시 설치한다. 로컬 예제는 재기동 시 세션과 미사용 도구 승인을 폐기한다. [백업·별도 카탈로그 복원 절차](../../integrations/egovframe/RECOVERY.md)
 
 ## 버전과 운영 책임
 
