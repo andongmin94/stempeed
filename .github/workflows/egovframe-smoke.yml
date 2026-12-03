@@ -73,7 +73,7 @@ jobs:
           jar="$PWD/.upstream-egovframe/target/egovframe-boot-simple-backend-5.1.0.jar"
           if [[ "$STEMPEED_EGOV_EDITOR" == 1 ]]; then
             jar="$RUNNER_TEMP/stempeed-editor/target/egovframe-boot-simple-backend-5.1.0.jar"
-            sql_args=(--stempeed.editor.enabled=true --spring.sql.init.mode=always "--spring.sql.init.data-locations=file:$PWD/integrations/egovframe/editor/migration.sql,file:$PWD/tests/fixtures/egovframe-seed.sql,file:$PWD/tests/fixtures/egovframe-assignment-seed.sql" --spring.sql.init.encoding=UTF-8)
+            sql_args=(--stempeed.editor.enabled=true --spring.sql.init.mode=always "--spring.sql.init.data-locations=file:$PWD/integrations/egovframe/editor/migration.sql,file:$PWD/tests/fixtures/egovframe-seed.sql,file:$PWD/tests/fixtures/egovframe-assignment-seed.sql,file:$PWD/tests/fixtures/egovframe-assignment-load-seed.sql" --spring.sql.init.encoding=UTF-8)
           fi
           java -jar "$jar" --server.address=127.0.0.1 --server.port=8080 --Globals.DbType=hsql "${sql_args[@]}" > "$RUNNER_TEMP/egovframe-backend.log" 2>&1 &
           pid=$!

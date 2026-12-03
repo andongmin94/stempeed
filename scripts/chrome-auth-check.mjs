@@ -88,6 +88,8 @@ export async function chromeChecks(url, pathname, expressions) {
       const navigation = index === 0 ? command('Page.navigate', { url: target.href }) : command('Page.reload');
       const [result] = await Promise.all([navigation, loaded]);
       if (result.errorText) throw new Error('Browser navigation failed');
+      // Navigating a headless Linux tab can leave the document visible without keyboard focus.
+      await command('Page.bringToFront');
       const evaluated = await command('Runtime.evaluate', {
         expression, awaitPromise: true, returnByValue: true, allowUnsafeEvalBlockedByCSP: false,
       });
