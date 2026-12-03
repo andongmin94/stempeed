@@ -16,7 +16,7 @@
     <h2 id="auth-heading">G1b · 로그인 실험</h2>
     <p>격리된 공식 예제 서버의 테스트 계정만 사용하세요. 기관 계정·실제 개인정보를 입력하지 마세요.</p>
     <form>
-      <div><label for="login-id">아이디</label><input id="login-id" name="id" required maxlength="64" autocomplete="username" pattern="[A-Za-z0-9_.-]{1,64}"></div>
+      <div><label for="login-id">아이디</label><input id="login-id" name="id" required maxlength="64" autocomplete="username" pattern="[A-Za-z0-9_.\-]{1,64}"></div>
       <div><label for="login-password">비밀번호</label><input id="login-password" name="password" type="password" required maxlength="512" autocomplete="current-password"></div>
       <button type="submit" data-login disabled>로그인</button>
       <button type="button" data-logout disabled>로그아웃</button>
@@ -27,17 +27,23 @@
   <section aria-labelledby="search-heading">
     <h2 id="search-heading">게시물 조회</h2>
     <form id="search-form">
-      <div><label for="board-id">게시판 ID</label><input id="board-id" value="BBSMSTR_AAAAAAAAAAAA" required pattern="[A-Za-z0-9_-]{1,64}" maxlength="64" autocomplete="off"></div>
+      <div><label for="board-id">게시판 ID</label><input id="board-id" value="BBSMSTR_AAAAAAAAAAAA" required pattern="[A-Za-z0-9_\-]{1,64}" maxlength="64" autocomplete="off"></div>
       <div><label for="keyword">제목 검색</label><input id="keyword" maxlength="200" autocomplete="off" aria-describedby="query-help"></div>
       <button type="submit" class="primary">조회</button><button type="button" id="cancel" disabled>조회 취소</button>
     </form>
     <p id="query-help">새 조회가 늦거나 실패해도 마지막 성공 결과를 유지합니다. 오래된 응답은 새 결과를 덮어쓰지 않습니다.</p>
     <p id="status" role="status" aria-live="polite"></p>
   </section>
-  <section aria-labelledby="list-heading">
+  <section id="board-results" aria-labelledby="list-heading" aria-busy="false">
     <h2 id="list-heading">게시물 목록</h2><p id="result-summary"></p>
     <div class="table-scroll"><table><caption class="sr-only">eGovFrame 공개 게시물 조회 결과</caption><thead><tr><th scope="col">번호</th><th scope="col">제목</th><th scope="col">작성자</th><th scope="col">등록일</th><th scope="col">조회수</th></tr></thead><tbody id="rows"></tbody></table></div>
-    <nav aria-label="게시물 페이지"><button type="button" id="previous" disabled>이전</button><button type="button" id="next" disabled>다음</button></nav>
+    <nav aria-label="게시물 페이지">
+      <form id="page-form">
+        <button type="button" id="previous" disabled>이전</button><button type="button" id="next" disabled>다음</button>
+        <div><label for="page-index">페이지 번호</label><input id="page-index" type="number" min="1" max="1" value="1" required disabled></div>
+        <button type="submit" id="page-jump" disabled>이동</button>
+      </form>
+    </nav>
   </section>
   <footer>공식 채택·인증 제품이 아닌 독립 프로젝트의 연동 실험입니다. 모의 데이터를 실제 서버 응답 대신 표시하지 않습니다.</footer>
 </main>

@@ -27,7 +27,7 @@ test('live-test SQL contains only 12 isolated synthetic article insertions', asy
   for (const [index, statement] of statements.entries()) {
     assert.match(statement, /^INSERT INTO LETTNBBS /);
     assert.ok(statement.includes(`VALUES (${90000001 + index}, 'BBSMSTR_AAAAAAAAAAAA'`));
-    assert.ok(statement.includes(`'STEMPEED-CI-${String(index + 1).padStart(2, '0')}'`));
+    assert.ok(statement.includes(`'STEMPEED-CI-게시글-${String(index + 1).padStart(2, '0')}'`));
     assert.ok(statement.endsWith(';'));
   }
 });

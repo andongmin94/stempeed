@@ -1,8 +1,7 @@
 # 현재 상태
 
 현재: **pre-alpha 0.0.0 / S1 기반 + G1a 공개 조회 + G1b-auth 선택적 인증 예제**.
-단일 후속 개발 기준은 PR #9 / `work/egovframe-readonly-20261130`이다.
-main, PR #3(S1), 그 위의 후속 변경을 구분한다. ADR-0003의 공개 API는 여전히 검토 제안이다.
+후속 개발 기준은 `main`이다. ADR-0003의 스키마 공개 API는 제안 단계다.
 
 ## 실제 구현
 Scope, 스칼라 Dataset 원본/변경 추적·로컬 accept/reject, 선택적 스키마/입력 검증,
@@ -16,12 +15,17 @@ upstream JWT는 서버 메모리에만 두며 CSRF·Origin·세션 회전/절대
 PUT이 미노출 열도 덮어쓰고 버전 검사를 하지 않는 것을 확인하여 쓰기 경로는 열지 않았다(ADR-0006).
 
 ## 검증
-변경 전 183개를 보존하고 인증 서버 13개·클라이언트/검사 경계 8개를 더한 **204/204 로컬 검사 통과**.
+2026-12-03 브랜치 통합본에서 Windows Node 26.13.0으로 `npm run check`를 실행해 204/204개가 통과했다.
+Windows Chrome 158 헤드리스에서 로컬 HTTP 서버의 `/tests/workbench.html` 31/31개가 통과했다.
+기본 화면의 포인터 취소와 삭제 복구 후 첫 행 포커스도 확인했다. eGovFrame 화면은 합성 HTTP 서버의 25행으로
+페이지 번호 이동, 미제출 검색 조건과 마지막 성공 조건의 구분, 조회 중 표시, 두 ID 필드의 제약을 Windows Chrome에서 확인했다.
+
+PR #9 인증 구현에서 변경 전 183개를 보존하고 인증 서버 13개·클라이언트/검사 경계 8개를 더한 **204/204 로컬 검사 통과**.
 strict TypeScript/타입 계약/의존성 정책 및 HTTP 모듈 그래프를 포함한다.
 Linux Node22.16.0/npm10.9.2/사전 설치 TypeScript5.8.3 사용. 오프라인 npm 설치는 캐시 부재로 실패했다.
 
 이전 `37c5756`은 Ubuntu/Windows CI, 실제 URL Workbench, 공식 Java/HSQL empty/seeded 조회 CI가 통과했다.
-**새 인증 코드의 원격 결과는 새 SHA의 Checks/검증 댓글로 확인한다. 이전 성공을 재사용하지 않는다.**
+`main`의 원격 검증 결과는 해당 커밋의 GitHub Actions에서 확인한다.
 새 live 경로는 관리자/일반 사용자 인증·실패·재확인·로그아웃과 실제 Chrome 폼 검사를 포함한다.
 자세한 실행 범위는 `verification/G1b-auth.md`, 조회 기록은 `verification/G1a-egovframe.md`다.
 
@@ -30,10 +34,10 @@ Linux Node22.16.0/npm10.9.2/사전 설치 TypeScript5.8.3 사용. 오프라인 n
 범용 Transaction/Grid/Form, Nexacro 실제 호스트/원복, KRDS 테마/준수, IDE·Excel·리포트·MCP,
 운영 인증/SSO·폐쇄망 재현 빌드·지원 체계·LTS·인증/공식 채택.
 실물 Windows 한글 IME·스크린리더도 별도 미검증이다.
-런타임 의존성·잠금 파일은 변경하지 않았으며 npm 게시·main 자동 병합·기관 운영 적용은 하지 않았다.
+런타임 외부 의존성은 없으며 패키지는 미게시 상태다.
 
 ## 중단 복구 이력
-응답 중단 뒤 생성된 중복 PR #8/#10은 종료했고 브랜치/커밋은 비교 이력으로 남겼다.
+중복 조회 구현(PR #4/#8/#10)을 비교해 PR #9의 조회·인증 예제를 개발 기준으로 선택했다.
 PR #9의 초기 live 실패는 공식 HSQL DB에 게시글이 있다고 가정한 데서 발생했다.
 기본 빈 DB와 합성 12행 DB의 실제 서버 검사를 분리했고 기존 목록/검색/페이지 검사는 유지했다.
 제품 기준은 `PRODUCT.md`/`ROADMAP.md`, 다음 단위는 `HANDOFF.md`를 따른다.

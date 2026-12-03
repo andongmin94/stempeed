@@ -27,6 +27,7 @@ th, td { border-bottom: 1px solid #dce5eb; padding: 12px; }
 th { background: #f4f7f9; }
 td { overflow-wrap: anywhere; max-width: 480px; }
 nav { display: flex; justify-content: end; gap: 8px; padding-top: 20px; }
+nav form div { flex: 0 1 7rem; }
 footer { margin-top: 24px; font-size: 12px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media(max-width: 600px) { header span:last-child { max-width: 160px; font-size: 10px; } main { padding: 24px 16px; } section { padding: 18px; } }

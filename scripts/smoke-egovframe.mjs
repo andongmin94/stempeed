@@ -41,7 +41,7 @@ try {
   if (datasetMode === 'seeded') {
     assert.equal(client.page.total, 12, 'Expected exactly the 12 synthetic SQL test posts');
     assert.equal(count, 10, 'First page must contain 10 seeded posts');
-    assert.ok(client.dataset.rows.every(row => /^STEMPEED-CI-\d{2}$/.test(row.values.title)));
+    assert.ok(client.dataset.rows.every(row => /^STEMPEED-CI-게시글-\d{2}$/.test(row.values.title)));
     const title = client.dataset.rows[0].values.title;
     const filtered = await client.load({ ...search, searchWrd: title });
     assert.equal(filtered.status, 'ok');

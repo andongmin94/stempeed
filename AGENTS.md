@@ -19,7 +19,7 @@
 - Do not publish packages, promise certifications/LTS, or claim official eGovFrame adoption.
 
 ## Working protocol
-Implement one bounded, testable slice tied to a PRODUCT.md requirement. Inspect all open PRs as well as the selected branch before changing code. Resume the designated continuation PR; do not create a parallel implementation after an interrupted response. Inspect git status and do not overwrite other work.
+Base new work on `main`. Implement one bounded, testable slice tied to a PRODUCT.md requirement. Check git status and open PRs first. If work is interrupted, resume the existing implementation and preserve other changes.
 Run `npm run check` before committing; add a regression test for each fix.
 For UI edits run the browser acceptance steps in `docs/VERIFICATION.md`; report actual platforms tested.
 Update progress and handoff with exact commands/results, known limitations and the next smallest task.

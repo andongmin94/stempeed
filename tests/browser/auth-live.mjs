@@ -19,6 +19,15 @@ async function settled(status) {
 globalThis.stempeedAuthTest = (async () => {
 try {
   await settled('anonymous'); check(!root.querySelector('[data-login]').disabled);
+  stage = 'id_constraints';
+  for (const input of [id, document.querySelector('#board-id')]) {
+    const initial = input.value;
+    input.value = 'test-id';
+    check(input.checkValidity());
+    input.value = 'test id';
+    check(input.validity.patternMismatch);
+    input.value = initial;
+  }
   stage = 'rejected_login';
   id.value = 'admin'; password.value = 'INTENTIONALLY-WRONG'; form.requestSubmit();
   check(password.value === ''); await settled('unknown'); check(root.querySelector('[data-login]').disabled);

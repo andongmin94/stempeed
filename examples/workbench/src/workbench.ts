@@ -59,7 +59,7 @@ export function mountWorkbench(root: HTMLElement): { readonly dataset: Dataset<M
     movingFocus = true;
     try { target.focus(); } finally { movingFocus = false; }
   }
-  const focusFirst = (): void => focusWithoutCommit(fields()[0]?.input ?? add);
+  const focusFirst = (): void => focusWithoutCommit(body.querySelector<HTMLInputElement>('input') ?? add);
   function run(action: () => void): void {
     try { action(); }
     catch (error) {
@@ -220,6 +220,14 @@ export function mountWorkbench(root: HTMLElement): { readonly dataset: Dataset<M
     focusFirst();
     announce('현재 값을 로컬 원본으로 확정했습니다. 서버 저장은 하지 않았습니다.');
   }));
+  // Pointer focus happens before click. Keep it on the editor until cancellation,
+  // otherwise blur would transiently commit a draft that the user is discarding.
+  // Do not cancel on pointerdown: dragging away must leave the draft untouched.
+  listen(scope, reject, 'pointerdown', event => {
+    if (event instanceof PointerEvent && event.button === 0 && !reject.disabled && !composing()) {
+      event.preventDefault();
+    }
+  });
   listen(scope, reject, 'click', () => run(() => {
     if (composing()) return;
     for (const field of fields()) field.draft.reset();

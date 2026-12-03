@@ -1,28 +1,25 @@
 # 다음 세션 인계
 
-## 중단 복구 후 단일 개발 기준
-**후속 개발은 PR #9 / work/egovframe-readonly-20261130에서 이어간다.**
-응답 실패 뒤 PR #8, #9, #10에 같은 목적의 구현이 중복 생성된 것을 확인했다.
-더 넓은 회귀/브라우저 검사를 가진 #9를 보존하고 실패 원인을 수정했다. #8/#10을 병합해 두 구현을 함께 넣지 않는다.
-비교용 브랜치/커밋은 삭제하지 않는다. main과 PR #3은 그대로다. 시작 때 열린 PR 전체와 지정 기준을 확인한다.
-
-
 ## 읽고 확인
-AGENTS → CONSTITUTION → PRODUCT → ROADMAP → ARCHITECTURE/API → PROGRESS → ADR-0003/0004/0005.
-원격 main·PR #3·후속 PR과 실제 head를 먼저 확인한다. 원격 커밋과 작업 트리를 보존한다.
+`main`에서 후속 작업을 시작한다. `git status -sb`로 현재 브랜치와 로컬 변경을 확인한다.
+AGENTS → CONSTITUTION → PRODUCT → ROADMAP → ARCHITECTURE/API → PROGRESS → ADR-0003/0004/0005/0006.
 `npm ci --ignore-scripts && npm run check`를 실행한다. 설치 실패를 빌드 성공으로 덮어 보고하지 않는다.
 
-## 이번 단위
+## 브랜치 통합
+2026-12-03에 Dataset 스키마와 PR #9의 공개 조회·인증을 기준으로 작업 브랜치 5개의 이력을 통합했다.
+다른 조회 구현에서 Workbench 포인터 취소, 게시판 페이지 번호 이동, 결과 영역의 조회 상태 표시와 한글 제목 검색 검사를 반영했다.
+`npm run check` 및 Windows Chrome 실제 URL 검증 결과는 [현재 상태](PROGRESS.md)에 기록했다.
+
+## 기존 연동 범위
 제품 목표를 업무 화면 대체의 완료 조건(G0..G6)으로 연결했다. 완성형 Grid보다 실제 eGovFrame 연동을 앞당겼다.
 고정 공식 백엔드의 GET /board를 위한 별도 예제/연결/검사를 추가했다. core/data 공개 API는 변경하지 않았다.
 행은 Dataset이 소유하고 최신 요청만 반영한다. HTTP/업무/검증 실패, 취소, timeout, revision 충돌을 구분한다.
 복구한 #9 원본 180개, 수정 후 183개 Node 검사 통과(기존 테스트 보존). 실제 URL DOM/공식 Java 서버 CI는 해당 SHA의 결과로 판단한다.
 upstream pin은 `integrations/egovframe/upstream.json`, 실행은 해당 README, 증거는 `verification/G1a-egovframe.md`.
-S1 API 승인이나 main 병합 완료로 간주하지 않는다.
+S1 스키마 공개 API의 설계 상태는 ADR-0003의 제안 단계다.
 
 ## 바로 할 일
-1. PR #9의 최신 CI와 empty/seeded 공식 Java/Chrome 인증 결과부터 확인한다. G1b-auth.md 참조.
-   이전 183개를 유지하고 204개로 늘렸다. 새 인증 코드를 이전 SHA의 성공으로 평가하지 않는다.
+1. `main`의 해당 커밋에서 CI와 empty/seeded 공식 Java/Chrome 인증 결과를 확인한다. 이전 인증 검증은 `verification/G1b-auth.md`에 있다.
 2. 로그인은 opt-in 개발 경계(STEMPEED_EGOV_AUTH=1)다. 정상 실행은 기관 계정이 아닌 격리된 예제 계정만 사용한다.
 3. 다음은 **안전한 한 건 저장 계약**이다. ADR-0006의 upstream PUT 손실 위험을 먼저 읽는다.
    현재 상세 DTO는 게시기간/작성자 ID 일부를 반환하지 않지만 UPDATE는 그 열도 덮어쓴다.

@@ -6,7 +6,7 @@ TypeScript와 웹 표준으로 만드는 독립적인 오픈소스 엔터프라�
 공공·기업 업무 시스템의 점진적 전환과 eGovFrame 연동 선택지를 지향하며, React·Vue·Effect UI의 포크나 래퍼가 아닙니다.
 
 > **Pre-alpha / 0.0.0.** 상용 사용, Nexacro 호환, eGovFrame 연동, 대용량 Grid 또는
-> 접근성 인증이 완료된 제품이 아닙니다. S1 스키마 공개 API는 PR #3에서 검토 중입니다.
+> 접근성 인증이 완료된 제품이 아닙니다. S1 스키마 공개 API의 설계 상태는 ADR-0003의 제안 단계입니다.
 
 ## 지금 실행되는 것
 
@@ -25,8 +25,6 @@ Node.js 22.x와 npm을 준비합니다.
 ```sh
 git clone https://github.com/andongmin94/stempeed.git
 cd stempeed
-# S1 검토 중 기능을 실행하려면 해당 PR 브랜치를 사용합니다.
-git switch work/egovframe-readonly-20261130
 npm ci --ignore-scripts
 npm run check
 npm run dev
@@ -71,7 +69,7 @@ Effect UI와 Vercel UI SDK는 연구 대상이며 현재 소스가 이식되거�
 
 ## 다음 개발자·AI 세션
 
-먼저 [AGENTS.md](AGENTS.md)와 [인계 문서](docs/HANDOFF.md)를 읽습니다.
+`main`을 기준으로 작업합니다. 먼저 [AGENTS.md](AGENTS.md)와 [인계 문서](docs/HANDOFF.md)를 읽습니다.
 구현 상태는 [PROGRESS.md](docs/PROGRESS.md)에 기록하며, 계획과 검증 완료를 구분합니다.
 공개 API·의존성·렌더링 전략 변경은 ADR과 승인을 거칩니다.
 
@@ -82,7 +80,6 @@ Nexacro, eGovFrame, Effect, Vercel 등과의 제휴·인증·공식 채택을 �
 프로젝트명과 패키지명의 상표·등록 가능성은 별도 확인 대상입니다.
 
 ### G1b-auth · 선택적 로그인 실험
-현재 후속 개발 기준은 PR #9의 `work/egovframe-readonly-20261130`이다.
 `STEMPEED_EGOV_AUTH=1`로 개발 서버 인증 경계를 켜면 공식 예제 계정의 로그인·상태 확인·로그아웃을 실험한다.
 일반 조회는 계속 공개 GET이다. 로그인 성공이 전체 업무 권한/편집/저장 완료를 뜻하지 않는다.
 [인증 및 저장 선행 조건](docs/decisions/0006-egovframe-auth-and-write-boundary.md) · [검증](docs/verification/G1b-auth.md).

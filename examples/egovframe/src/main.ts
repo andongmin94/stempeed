@@ -22,15 +22,20 @@ const form = element<HTMLFormElement>('#search-form');
 const board = element<HTMLInputElement>('#board-id');
 const keyword = element<HTMLInputElement>('#keyword');
 const status = element('#status');
+const results = element('#board-results');
 const summary = element('#result-summary');
 const rows = element<HTMLTableSectionElement>('#rows');
 const cancel = element<HTMLButtonElement>('#cancel');
 const previous = element<HTMLButtonElement>('#previous');
 const next = element<HTMLButtonElement>('#next');
+const pageForm = element<HTMLFormElement>('#page-form');
+const pageIndex = element<HTMLInputElement>('#page-index');
+const pageJump = element<HTMLButtonElement>('#page-jump');
 const composing = new Set<EventTarget>();
 let generation = 0;
 
 function render(): void {
+  results.setAttribute('aria-busy', String(client.loading));
   const fragment = document.createDocumentFragment();
   for (const row of client.dataset.rows) {
     const tr = document.createElement('tr');
@@ -49,6 +54,10 @@ function render(): void {
   cancel.disabled = !client.loading;
   previous.disabled = client.loading || !page || page.search.pageIndex <= 1;
   next.disabled = client.loading || !page || page.search.pageIndex * page.pageSize >= page.total;
+  const lastPage = page ? Math.max(1, Math.ceil(page.total / page.pageSize)) : 1;
+  pageIndex.max = String(lastPage);
+  if (!client.loading) pageIndex.value = String(page?.search.pageIndex ?? 1);
+  pageIndex.disabled = pageJump.disabled = client.loading || lastPage === 1;
 }
 async function load(search: BoardSearch): Promise<void> {
   const ownGeneration = ++generation;
@@ -105,6 +114,11 @@ listen(cancel, 'click', () => {
 });
 listen(previous, 'click', () => { const page = client.page; if (page) void load({ ...page.search, pageIndex: page.search.pageIndex - 1 }); });
 listen(next, 'click', () => { const page = client.page; if (page) void load({ ...page.search, pageIndex: page.search.pageIndex + 1 }); });
+listen(pageForm, 'submit', event => {
+  event.preventDefault();
+  const page = client.page;
+  if (page && !pageIndex.disabled) void load({ ...page.search, pageIndex: pageIndex.valueAsNumber });
+});
 listen(window, 'pagehide', event => { if (!(event instanceof PageTransitionEvent) || !event.persisted) scope.dispose(); });
 render();
 void load({ bbsId: board.value, pageIndex: 1, searchWrd: '' });
