@@ -122,6 +122,7 @@ export class AssignmentsClient {
     if (!session) return 'unauthorized';
     if (this.dirty && this.#owner !== session.userId) return 'dirty';
 
+    this.#remote = undefined;
     return this.#request('refresh', session, remote => {
       if (this.#owner !== session.userId) {
         this.#owner = session.userId;

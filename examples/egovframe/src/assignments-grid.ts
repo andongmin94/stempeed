@@ -240,7 +240,8 @@ export function mountAssignmentGrid(root: HTMLElement, scope: Scope,
     event.preventDefault();
   });
   listen(scope, grid, 'paste', event => {
-    if (!(event instanceof ClipboardEvent) || event.target === field || !event.clipboardData || !editable || !rows.length) return;
+    if (!(event instanceof ClipboardEvent) || event.target === field || !editable || !rows.length ||
+        !event.clipboardData?.types.includes('text/plain')) return;
     const { top, left } = selection.bounds;
     const matrix = decodeGridText(event.clipboardData.getData('text/plain'));
     event.preventDefault();

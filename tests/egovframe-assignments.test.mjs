@@ -67,8 +67,9 @@ test('valid batch acknowledgement preserves edits on submitted and unsent rows d
 test('conflict locks resubmission, and explicit reconciliation keeps prior changes while taking unrelated changes', async () => {
   let latest = [first, second];
   let patchCount = 0;
+  let failRefresh = false;
   const client = new AssignmentsClient(() => session, async (_url, init) => {
-    if (init.method === 'GET') return response(latest);
+    if (init.method === 'GET') return failRefresh ? new Response(null, { status: 503 }) : response(latest);
     patchCount++;
     if (patchCount === 1) return new Response(null, { status: 412 });
     const sent = JSON.parse(init.body).changes;
@@ -87,6 +88,14 @@ test('conflict locks resubmission, and explicit reconciliation keeps prior chang
   assert.equal(await client.refresh(), 'reconcile');
   assert.deepEqual(client.remote, latest);
   assert.equal(client.rows[0].taskName, first.taskName);
+  failRefresh = true;
+  assert.equal(await client.refresh(), 'uncertain');
+  assert.equal(client.remote, undefined);
+  assert.equal(client.reconcile(), 'refresh_required');
+  assert.equal(client.canSubmit, false);
+  assert.deepEqual(client.rows, [{ ...first, estimatedHours: 7 }, { ...second, taskName: '내 작업' }]);
+  failRefresh = false;
+  assert.equal(await client.refresh(), 'reconcile');
   assert.equal(client.reconcile(), 'ready');
   assert.equal(client.canSubmit, true);
   assert.deepEqual(client.rows, [ack(first, { taskName: '다른 사람의 제목', estimatedHours: 7 }), { ...second, taskName: '내 작업' }]);

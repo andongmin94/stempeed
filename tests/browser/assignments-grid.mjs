@@ -111,6 +111,17 @@ export async function exerciseAssignmentsGrid() {
     }
     grid.focus();
     verify(!get('#assignments-cell-input') && rows[0].taskName === '저장 전 업무' && mutations === 3);
+
+    stage = 'nontext_clipboard_preserves_hours';
+    key(grid, 'Home', { ctrlKey: true });
+    key(grid, 'ArrowRight');
+    const image = new DataTransfer();
+    image.items.add(new File(['fixture'], 'not-a-cell.png', { type: 'image/png' }));
+    const pasteImage = new ClipboardEvent('paste', { clipboardData: image, bubbles: true, cancelable: true });
+    grid.dispatchEvent(pasteImage);
+    verify(!pasteImage.defaultPrevented && rows[0].estimatedHours === 18 && mutations === 3);
+    clipboard(grid, 'paste', '');
+    verify(rows[0].estimatedHours === null && mutations === 4);
     return { pass: true, checks, stage: 'complete', total, rendered, milliseconds: performance.now() - start };
   } catch {
     return { pass: false, checks, stage };
