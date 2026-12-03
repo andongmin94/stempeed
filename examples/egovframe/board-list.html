@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stempeed 게시판 목록</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/examples/egovframe/dist/main.js"></script>
+</head>
+<body>
+<main class="board-list" data-state="idle">
+  <h1 id="board-heading">게시판 목록</h1>
+  <form id="search-form" role="search" aria-label="게시물 검색">
+    <input type="hidden" id="board-id" value="BBSMSTR_AAAAAAAAAAAA">
+    <div><label for="keyword">제목 검색</label><input id="keyword" maxlength="200" autocomplete="off"></div>
+    <button type="submit" class="primary">조회</button><button type="button" id="cancel" disabled>조회 취소</button>
+  </form>
+  <p id="status" role="status"></p>
+  <section id="board-results" aria-labelledby="board-heading" aria-busy="false">
+    <p id="result-summary"></p>
+    <div class="table-scroll">
+      <table>
+        <caption class="sr-only">게시물 조회 결과</caption>
+        <thead><tr><th scope="col">번호</th><th scope="col">제목</th><th scope="col">작성자</th><th scope="col">등록일</th><th scope="col">조회수</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <nav aria-label="게시물 페이지">
+      <form id="page-form">
+        <button type="button" id="previous" disabled>이전</button>
+        <button type="button" id="next" disabled>다음</button>
+        <div><label for="page-index">페이지 번호</label><input id="page-index" type="number" min="1" max="1" value="1" required disabled></div>
+        <button type="submit" id="page-jump" disabled>이동</button>
+      </form>
+    </nav>
+  </section>
+</main>
+</body>
+</html>

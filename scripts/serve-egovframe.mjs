@@ -7,8 +7,10 @@ import { createAuthHandler } from './egov-auth.mjs';
 import { boardQuery, readBoardJson } from '../examples/egovframe/dist/board-contract.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
+const contentPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors ";
 const routes = new Map([
   ['/', ['examples/egovframe/index.html', 'text/html; charset=utf-8']],
+  ['/board-list', ['examples/egovframe/board-list.html', 'text/html; charset=utf-8']],
   ['/styles.css', ['examples/egovframe/styles.css', 'text/css; charset=utf-8']],
   ...['main', 'board-contract', 'board-client', 'auth-client', 'auth-view', 'editor-client', 'editor-view'].map(name => [
     `/examples/egovframe/dist/${name}.js`, [`examples/egovframe/dist/${name}.js`, 'text/javascript; charset=utf-8'],
@@ -24,7 +26,7 @@ export function backendOrigin(value) {
   const url = new URL(value);
   if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || !url.port ||
       Number(url.port) < 1024 || url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
-    throw new TypeError('Use an explicit http://127.0.0.1:PORT development backend origin');
+    throw new TypeError('Use an explicit http://127.0.0.1:PORT development origin');
   }
   return url.origin;
 }
@@ -45,8 +47,9 @@ function reply(response, status, error) {
 }
 
 /** Loopback development bridge for public board reads and explicitly enabled authenticated routes. */
-export function createEgovDevServer({ backend, timeoutMs = 8000, auth = false, editor = false, authOptions = {}, authTests = false } = {}) {
+export function createEgovDevServer({ backend, nexacroHostOrigin, timeoutMs = 8000, auth = false, editor = false, authOptions = {}, authTests = false } = {}) {
   const origin = backendOrigin(backend);
+  const frameHost = backendOrigin(nexacroHostOrigin);
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120000) throw new RangeError('Invalid proxy timeout');
   const editing = Boolean(auth && editor && origin);
   const authentication = auth ? createAuthHandler({ ...authOptions, backend: origin, timeoutMs, editor: editing }) : undefined;
@@ -54,7 +57,7 @@ export function createEgovDevServer({ backend, timeoutMs = 8000, auth = false, e
     response.setHeader('X-Content-Type-Options', 'nosniff');
     response.setHeader('Cache-Control', 'no-store');
     response.setHeader('Referrer-Policy', 'no-referrer');
-    response.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+    response.setHeader('Content-Security-Policy', contentPolicy + "'none'");
     const address = server.address();
     const host = `127.0.0.1:${address?.port}`;
     const local = `http://${host}`;
@@ -119,6 +122,9 @@ export function createEgovDevServer({ backend, timeoutMs = 8000, auth = false, e
     if (!route) { reply(response, 404, 'not_found'); return; }
     try {
       const content = await readFile(resolve(root, route[0]));
+      if (frameHost && url.pathname === '/board-list') {
+        response.setHeader('Content-Security-Policy', contentPolicy + frameHost);
+      }
       response.writeHead(200, { 'Content-Type': route[1] });
       const body = editing && url.pathname === '/'
         ? content.toString('utf8').replace('<main ', '<main data-article-editor="enabled" ')
@@ -135,6 +141,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new RangeError('PORT must be 1024..65535');
   const server = createEgovDevServer({
     backend: process.env.STEMPEED_EGOV_BACKEND,
+    nexacroHostOrigin: process.env.STEMPEED_NEXACRO_HOST_ORIGIN,
     auth: process.env.STEMPEED_EGOV_AUTH === '1',
     editor: process.env.STEMPEED_EGOV_EDITOR === '1',
   });

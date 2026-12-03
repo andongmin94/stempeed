@@ -18,6 +18,10 @@
 .Button[status=focused] {
     background: #803c06;
 }
+.WebBrowser {
+    background: #ffffff;
+    border: 1px solid #b1bdcb;
+}
 .Edit[status=focused] {
     background: #fff0cf;
 }

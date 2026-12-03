@@ -1,21 +1,59 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FDL version="2.1">
-  <Form id="BoardHost" width="680" height="240" titletext="Nexacro 업무 화면">
+  <Form id="BoardHost" width="1000" height="720" titletext="Nexacro 업무 화면">
     <Layouts>
-      <Layout width="680" height="240">
+      <Layout width="1000" height="720">
         <Static id="NoteLabel" left="24" top="24" width="400" height="28" text="원래 화면에 남겨 둘 메모"/>
-        <Edit id="HostNote" taborder="0" left="24" top="56" width="400" height="36" accessibilitylabel="원래 화면에 남겨 둘 메모"/>
-        <Button id="OpenStempeed" taborder="1" left="24" top="112" width="240" height="40" text="Stempeed 게시판 열기 (새 탭)" onclick="openBoard"/>
+        <Edit id="HostNote" taborder="0" left="24" top="56" width="400" height="36" accessibilitylabel="원래 화면에 남겨 둘 메모" onkeyup="rememberNoteSelection" onlbuttonup="rememberNoteSelection" oninput="rememberNoteSelection"/>
+        <Button id="OpenEmbeddedBoard" taborder="1" left="24" top="112" width="165" height="40" text="폼에서 게시판 열기" onclick="openEmbeddedBoard"/>
+        <Button id="CloseEmbeddedBoard" taborder="2" left="201" top="112" width="155" height="40" text="폼 게시판 닫기" onclick="closeEmbeddedBoard" visible="false"/>
+        <Button id="OpenStempeed" taborder="3" left="368" top="112" width="240" height="40" text="Stempeed 게시판 열기 (새 탭)" onclick="openBoard"/>
       </Layout>
     </Layouts>
     <Script type="xscript5.1"><![CDATA[
-this.openBoard = function() {
+this.boardOrigin = function() {
     var port = Number(nexacro.getApplication().BoardPort);
     if (port % 1 !== 0 || port < 1024 || port > 65535) {
         this.alert("게시판 포트 설정을 확인하세요.");
-        return;
+        return null;
     }
-    system.execDefaultBrowser("http://127.0.0.1:" + port + "/");
+    return "http://127.0.0.1:" + port;
+};
+
+this.openBoard = function() {
+    var origin = this.boardOrigin();
+    if (origin) system.execDefaultBrowser(origin + "/");
+};
+
+this.rememberNoteSelection = function(note) {
+    this.noteSelection = note.getSelect();
+};
+
+this.openEmbeddedBoard = function() {
+    if (this.BoardBrowser) return;
+    var origin = this.boardOrigin();
+    if (!origin) return;
+
+    var browser = new nexacro.WebBrowser("BoardBrowser", 24, 170, null, null, 24, 24);
+    this.addChild("BoardBrowser", browser);
+    browser.set_taborder(4);
+    browser.set_accessibilitylabel("Stempeed 공개 게시판");
+    browser.set_url(origin + "/board-list");
+    browser.show();
+    this.OpenEmbeddedBoard.set_enable(false);
+    this.CloseEmbeddedBoard.set_visible(true);
+    this.CloseEmbeddedBoard.setFocus();
+};
+
+this.closeEmbeddedBoard = function() {
+    var browser = this.removeChild("BoardBrowser");
+    if (!browser) return;
+
+    browser.destroy();
+    this.CloseEmbeddedBoard.set_visible(false);
+    this.OpenEmbeddedBoard.set_enable(true);
+    this.HostNote.setFocus();
+    if (this.noteSelection) this.HostNote.setSelect(this.noteSelection[0], this.noteSelection[1]);
 };
     ]]></Script>
   </Form>

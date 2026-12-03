@@ -38,3 +38,8 @@ nav form div { flex: 0 1 7rem; }
 footer { margin-top: 24px; font-size: 12px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media(max-width: 600px) { header span:last-child { max-width: 160px; font-size: 10px; } main { padding: 24px 16px; } section { padding: 18px; } }
+.board-list { padding: 16px; }
+.board-list h1 { margin: 0 0 12px; font-size: 22px; }
+.board-list section { margin-top: 12px; padding: 12px; }
+.board-list #result-summary { margin: 0 0 8px; }
+.board-list th, .board-list td { padding: 6px 10px; }

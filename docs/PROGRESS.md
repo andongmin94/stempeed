@@ -15,9 +15,13 @@ upstream JWT는 서버 메모리에만 두며 CSRF·Origin·세션 회전/절대
 별도 Java 확장에서 원작성자와 관리자가 한 건의 제목·본문을 조건부 PATCH로 저장한다. 다른 편집자가 먼저 저장하면 서버 버전과 로컬 초안을 비교할 수 있다.
 저장 중 추가 입력은 미저장 상태로 남는다. 기본 샘플은 읽기 전용 연결을 사용한다. 기존 PUT을 직접 호출하는 클라이언트에는 버전 조건이 없다.
 제목·본문에 미저장 입력이 있거나 저장 응답을 기다리는 동안 새로고침과 탭 닫기에서 브라우저의 이탈 확인을 사용한다. 저장 완료나 초안 폐기 후에는 바로 나갈 수 있다.
-Nexacro 24 Desktop WRE용 합성 폼에서 게시판을 새 탭으로 열 수 있다. 탭을 닫으면 원래 폼의 입력을 이어간다. [호스트 소스와 재현 절차](../integrations/nexacro24/README.md)
+Nexacro 24 Desktop WRE용 합성 폼 안에서 공개 게시판 목록을 열어 검색·페이지 이동을 할 수 있다. 닫으면 WebBrowser가 제거되고 메모 입력과 포커스가 복구된다. 새 탭으로 여는 게시판에서는 선택적 로그인·편집을 제공한다. [호스트 소스와 재현 절차](../integrations/nexacro24/README.md)
 
 ## 검증
+2026-12-03 폼 내부 목록 변경에서 Windows `npm run check` 226/226개와 `node scripts/smoke-browser.mjs`의 Workbench 31/31개 검사를 통과했다. 아래 Java/HSQL 편집 검증 명령의 Chrome 159 실행에서도 `readOnlyBoardDocument`가 통과했다.
+Nexacro SDK 24.0.0.600의 `nexacrodeploy.exe`로 생성한 WRE(4185)와 Java 17/HSQL 합성 게시판(개발 서버 4184)을 Windows 11 Chrome 158.0.8127.91 헤드리스에서 연결했다. 인증·편집 옵션을 함께 켜도 폼 안의 목록에는 로그인·편집 UI와 인증 API 요청이 없었다. 초기 10건·다음 페이지 2건·제목 검색 1건을 확인했다.
+마우스와 Enter로 각각 닫은 뒤 프레임이 제거되고 메모 입력란이 실제 DOM 포커스를 받았다. 키보드만으로 목록 검색란에 입력한 뒤 Shift+Tab 두 번과 Enter로 닫고 원래 메모에 이어 썼다. 기존 메모, 선택 범위, 새 탭 열기도 검증했다. 재현 명령은 [호스트 실행 안내](../integrations/nexacro24/README.md)에 있다.
+
 2026-12-03 Windows 11, Nexacro Studio/SDK 24.0.0.600, Chrome 158.0.8127.91 헤드리스에서 공식 `nexacrodeploy.exe`로 생성한 폼을 HTTP로 열었다.
 기본 게시판 포트 4174가 이미 사용 중이어서 그 주소에서는 탭 열기·닫기·복귀만 확인했다. 포트를 4184로 설정한 격리된 Java 17/HSQL 게시판에서 일반 작성자의 로그인·제목/본문 저장·재조회·검색, 탭 재진입 시 세션 유지와 로그아웃 후 익명 상태를 확인했다. 여러 번 왕복해도 호스트 메모가 남았다. Tab 키로 메모에서 열기 버튼으로 이동해 포커스 표시를 확인했고 Enter 키로 게시판을 다시 열었다.
 SDK는 로컬 검증에 사용한다. GitHub Actions는 Stempeed 자체와 eGovFrame 통합을 검사한다.
@@ -48,7 +52,7 @@ Linux Node22.16.0/npm10.9.2/사전 설치 TypeScript5.8.3 사용. 오프라인 n
 
 ## 아직 없는 것
 다중 행 저장,
-범용 Transaction/Grid/Form, Nexacro 폼 내부 게시판 삽입과 호스트 인증 연동, KRDS 테마/준수, IDE·Excel·리포트·MCP,
+범용 Transaction/Grid/Form, Nexacro 호스트 인증 연동, KRDS 테마/준수, IDE·Excel·리포트·MCP,
 운영 인증/SSO·폐쇄망 재현 빌드·지원 체계·LTS·인증/공식 채택.
 실물 Windows 한글 IME·스크린리더도 별도 미검증이다.
 런타임 외부 의존성은 없으며 패키지는 미게시 상태다.

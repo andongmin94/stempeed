@@ -5,6 +5,7 @@
     <Component type="JavaScript" id="Static" classname="nexacro.Static"/>
     <Component type="JavaScript" id="Button" classname="nexacro.Button"/>
     <Component type="JavaScript" id="Edit" classname="nexacro.Edit"/>
+    <Component type="JavaScript" id="WebBrowser" classname="nexacro.WebBrowser"/>
   </Components>
   <Services>
     <Service prefixid="Base" type="form" cachelevel="none" url="./Base/"/>

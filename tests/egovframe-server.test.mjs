@@ -25,6 +25,44 @@ test('backend origin must be an explicit loopback development origin', () => {
     assert.throws(() => backendOrigin(value));
   }
 });
+test('Nexacro frame host requires one explicit loopback origin', () => {
+  for (const value of ['*', 'http://127.0.0.1', 'https://127.0.0.1:4180', 'http://localhost:4180',
+    'http://127.0.0.1:4180/host', 'http://127.0.0.1:4180/?mode=host']) {
+    assert.throws(() => createEgovDevServer({ nexacroHostOrigin: value }), TypeError);
+  }
+});
+test('only the public board-list document may be framed by the configured Nexacro origin', async context => {
+  const host = 'http://127.0.0.1:4180';
+  const standalone = await start(createEgovDevServer(), context);
+  const base = await start(createEgovDevServer({ nexacroHostOrigin: host + '/', auth: true }), context);
+  const original = await fetch(standalone + '/board-list?bbsId=PUBLIC');
+  assert.equal(original.status, 200);
+  const defaultPolicy = original.headers.get('content-security-policy');
+  assert.match(defaultPolicy, /frame-ancestors 'none'$/);
+  const expected = defaultPolicy.replace("frame-ancestors 'none'", 'frame-ancestors ' + host);
+  for (const method of ['GET', 'HEAD']) {
+    const page = await fetch(base + '/board-list?bbsId=PUBLIC', { method, headers: { 'Sec-Fetch-Site': 'same-site' } });
+    assert.equal(page.status, 200);
+    assert.match(page.headers.get('content-type'), /^text\/html/);
+    assert.equal(page.headers.get('content-security-policy'), expected);
+    assert.equal(page.headers.get('access-control-allow-origin'), null);
+    if (method === 'HEAD') assert.equal(await page.text(), '');
+    else assert.match(await page.text(), /<script\b[^>]*type="module"/);
+  }
+  for (const [path, options, status] of [
+    ['/', {}, 200],
+    ['/styles.css', {}, 200],
+    ['/unknown', {}, 404],
+    ['/board-list', { method: 'POST' }, 405],
+    ['/board-list', { headers: { 'Sec-Fetch-Site': 'cross-site' } }, 403],
+    [api, { headers: { Origin: host } }, 403],
+    ['/api/egov/auth/session', { headers: { Origin: host, 'X-Stempeed-Request': '1' } }, 403],
+  ]) {
+    const page = await fetch(base + path, options);
+    assert.equal(page.status, status, path);
+    assert.equal(page.headers.get('content-security-policy'), defaultPolicy, path);
+  }
+});
 test('fixture HTTP integration reaches only GET /board and strips authentication headers', async context => {
   let seen;
   const upstream = await start(createServer((request, response) => { seen = request; json(response); }), context);

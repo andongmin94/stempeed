@@ -2,7 +2,7 @@
 <ADL version="2.0">
   <Application id="StempeedProbe" screenid="desktop">
     <Layout>
-      <MainFrame id="mainframe" width="820" height="370" showtitlebar="false" showstatusbar="false">
+      <MainFrame id="mainframe" width="1040" height="760" showtitlebar="false" showstatusbar="false">
         <ChildFrame id="probe" formurl="Base::Host.xfdl" showtitlebar="false" showstatusbar="false"/>
       </MainFrame>
     </Layout>

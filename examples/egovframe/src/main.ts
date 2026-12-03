@@ -20,8 +20,9 @@ function listen(target: EventTarget, name: string, listener: EventListener): voi
   scope.add(() => target.removeEventListener(name, listener));
 }
 const root = element('main');
-const auth = new AuthClient();
-const editorClient = root.dataset['articleEditor'] === 'enabled' ? new ArticleEditor(() => auth.editorSession) : undefined;
+const authRoot = root.querySelector<HTMLElement>('#authentication');
+const auth = authRoot ? new AuthClient() : undefined;
+const editorClient = auth && root.dataset['articleEditor'] === 'enabled' ? new ArticleEditor(() => auth.editorSession) : undefined;
 const editor = editorClient ? mountEditor(element('#article-editor'), editorClient) : undefined;
 if (editor) {
   scope.add(editor.dispose);
@@ -147,11 +148,13 @@ if (editor && editorClient) {
     if (button && !button.disabled && boardId) void editor.open({ boardId, articleId: Number(button.dataset['articleOpen']) });
   });
 }
-scope.add(mountAuth(element('#authentication'), auth, () => {
-  if (!editor || !editorClient) return;
-  editor.render();
-  for (const button of rows.querySelectorAll<HTMLButtonElement>('[data-article-open]')) button.disabled = !editorClient.canOpen;
-}).dispose);
+if (authRoot && auth) {
+  scope.add(mountAuth(authRoot, auth, () => {
+    if (!editor || !editorClient) return;
+    editor.render();
+    for (const button of rows.querySelectorAll<HTMLButtonElement>('[data-article-open]')) button.disabled = !editorClient.canOpen;
+  }).dispose);
+}
 listen(window, 'pagehide', event => { if (!(event instanceof PageTransitionEvent) || !event.persisted) scope.dispose(); });
 render();
 void load({ bbsId: board.value, pageIndex: 1, searchWrd: '' });

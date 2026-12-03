@@ -76,6 +76,10 @@ try {
   const authentication = await authSmoke(origin, process.env.STEMPEED_BROWSER_CHECK === '1');
   let articleEditing;
   if (editor) {
+    const list = await chromeDump(origin + '/board-list');
+    assert.match(list.html, /<main[^>]*data-state="ready"/);
+    assert.match(list.html, /<tbody id="rows">\s*<tr>/);
+    assert.doesNotMatch(list.html, /id="(?:authentication|article-editor)"|data-article-open=/);
     const run = await chromeChecks(origin, '/', [false, true].map(reloaded => `(${exerciseArticleForm})(${reloaded})`));
     assert.ok(run.pass, `Article browser workflow stopped at ${run.stage}`);
     articleEditing = { persistedAfterReload: true, editsDuringSavePreserved: true,
@@ -84,6 +88,7 @@ try {
   const report = {
     authentication,
     articleEditing,
+    readOnlyBoardDocument: editor ? 'pass' : 'not run',
     sourceCommit: pin.commit, backendVersion: pin.version, node: process.version,
     datasetMode, initialRowCount: count, publicList: 'pass',
     titleSearch: datasetMode === 'seeded' ? 'pass' : 'not applicable to empty database',

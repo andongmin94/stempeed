@@ -61,3 +61,9 @@ session/login/logout을 제공하고 기존 /board 읽기 proxy는 익명으로 
 브라우저의 `ArticleEditor`는 선택한 게시글을 한 행의 Dataset으로 관리한다. 저장 시점의 스냅샷을 응답과 대조해 확정한 뒤, 전송 중 추가된 편집을 초안으로 유지한다.
 인증된 개발 서버는 `/api/egov/auth/articles/{boardId}/{articleId}`의 GET/PATCH를 고정된 Java 확장 경로로 전달한다. PATCH에서 same-origin과 세션 CSRF 토큰을 검사한다.
 Java 확장은 최초 작성자 또는 관리자 권한과 버전을 확인하고 HSQL에서 제목·본문만 조건부 갱신한다. 실행 조건과 충돌 처리는 [ADR-0006](decisions/0006-egovframe-auth-and-write-boundary.md)을 따른다.
+
+## Nexacro 24 폼 안의 게시판 목록
+
+Desktop WRE 폼이 `WebBrowser`를 생성해 개발 서버의 `/board-list`를 연다. 목록은 기존 `BoardClient`와 Dataset으로 공개 GET 조회·검색·페이지 이동만 수행한다.
+개발 서버에서 `STEMPEED_NEXACRO_HOST_ORIGIN`으로 지정한 HTTP 루프백 출처만 이 문서를 프레임에 넣을 수 있다. 기본 업무 화면의 로그인·편집은 별도 탭에서 실행한다.
+메모 값과 텍스트 선택은 호스트 입력란이 소유한다. 닫을 때 폼이 WebBrowser를 제거·해제하고 메모 입력란으로 포커스와 선택 범위를 돌려준다.
