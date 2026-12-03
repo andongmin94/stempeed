@@ -63,7 +63,7 @@ function reply(response, status, error) {
 export function createEgovDevServer({ backend, nexacroHostOrigin, nexacroWreDir, timeoutMs = 8000, auth = false, editor = false, authOptions = {}, authTests = false } = {}) {
   const origin = backendOrigin(backend);
   const frameHost = backendOrigin(nexacroHostOrigin);
-  const wre = nexacroWreDir === undefined ? undefined : realpathSync(nexacroWreDir);
+  const wre = nexacroWreDir === undefined ? undefined : realpathSync.native(nexacroWreDir);
   if (wre && !statSync(wre).isDirectory()) throw new TypeError('Nexacro WRE output must be a directory');
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120000) throw new RangeError('Invalid proxy timeout');
   const editing = Boolean(auth && editor && origin);

@@ -22,6 +22,7 @@ Nexacro 24 Desktop WRE용 합성 폼 안에서 공개 목록을 열어 검색·�
 호스트 로그아웃 뒤 도착한 저장 요청과 테스트용 20초 절대 만료 뒤 처음 제출한 저장 요청이 각각 401로 거절됐다. 재인증 후 재조회한 제목·본문·버전은 모두 직전 저장값과 일치했다. 기본 세션 수명은 30분이다. 로그아웃 송신 실패를 모의한 검사에서는 편집을 잠갔고, 호스트가 서버의 유효한 세션을 재확인한 뒤에만 편집을 재개했다. Java/HSQL 편집 검사 명령은 아래에 있으며 CI에서는 HTML 호스트로 같은 세션 계약을 검사한다.
 Windows `npm run check` 231/231개와 `node scripts/smoke-browser.mjs`의 Workbench 31/31개 검사가 통과했다. 20초 세션 시험의 한 실행에서 첫 로그인에 401이 발생했다. 같은 설정의 재실행과 기본 30분 세션의 첫 로그인은 성공했으며 최초 401의 원인은 확인하지 못했다.
 기본 세션에서 작성자 상세 GET이 동일 세션 확인용 헤더와 함께 200을 반환했다. 미완료 조합 이벤트를 모의한 뒤 호스트에서 세션을 재확인하자 같은 사용자의 입력이 미저장 초안으로 복원됐다. 추가 로그인과 PATCH는 없었다. Windows Chrome 159의 Java/HSQL 통합 검사에서도 인증 16개, 편집 36개, HTML 호스트 공유 세션 9개 항목이 통과했다.
+Windows CI에서 WRE 시작 페이지가 404를 반환했다. 로컬에서 8.3 별칭 경로로 재현해 WRE 루트와 파일의 실제 경로를 같은 방식으로 해석하도록 수정했다. `node --test --test-name-pattern="mounted Nexacro assets" tests/egovframe-server.test.mjs`로 시작 페이지 200과 외부 디렉터리 파일 404를 확인했고, `npm run check` 231/231개가 통과했다.
 
 2026-12-03 폼 내부 목록 변경에서 Windows `npm run check` 226/226개와 `node scripts/smoke-browser.mjs`의 Workbench 31/31개 검사를 통과했다. 아래 Java/HSQL 편집 검증 명령의 Chrome 159 실행에서도 `readOnlyBoardDocument`가 통과했다.
 Nexacro SDK 24.0.0.600의 `nexacrodeploy.exe`로 생성한 WRE(4185)와 Java 17/HSQL 합성 게시판(개발 서버 4184)을 Windows 11 Chrome 158.0.8127.91 헤드리스에서 연결했다. 인증·편집 옵션을 함께 켜도 폼 안의 목록에는 로그인·편집 UI와 인증 API 요청이 없었다. 초기 10건·다음 페이지 2건·제목 검색 1건을 확인했다.

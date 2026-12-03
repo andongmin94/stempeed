@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createServer, request as rawRequest } from 'node:http';
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, toNamespacedPath } from 'node:path';
 import { createEgovDevServer, backendOrigin } from '../scripts/serve-egovframe.mjs';
 import { BoardClient } from '../examples/egovframe/dist/board-client.js';
 import { boardQuery } from '../examples/egovframe/dist/board-contract.js';
@@ -102,6 +102,11 @@ test('mounted Nexacro assets are bounded to the sample output and only its boots
   }
   for (const path of ['/nexacro/quickview.html', '/nexacro/Base/Host.xfdl.js', '/nexacro/Run.zip']) {
     assert.equal((await fetch(base + path)).status, 404, path);
+  }
+  if (process.platform === 'win32') {
+    const aliased = await start(createEgovDevServer({ nexacroWreDir: toNamespacedPath(wre) }), context);
+    assert.equal((await fetch(aliased + '/nexacro/index.html')).status, 200);
+    assert.equal((await fetch(aliased + '/nexacro/Base/Host.xfdl.js')).status, 404);
   }
   assert.equal((await fetch(base + '/nexacro/', { method: 'POST' })).status, 405);
   assert.throws(() => createEgovDevServer({ nexacroWreDir: join(wre, 'index.html') }), /directory/);
