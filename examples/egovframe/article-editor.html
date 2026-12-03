@@ -4,8 +4,8 @@
     <p id="article-status" role="status"></p>
     <p id="article-draft"></p>
     <form id="article-form" hidden>
-      <div><label for="article-title">제목</label><input id="article-title" required maxlength="100"></div>
-      <div><label for="article-body">본문</label><textarea id="article-body" rows="6" required maxlength="4000"></textarea></div>
+      <div><label for="article-title">제목</label><input id="article-title" required maxlength="100"><p id="article-title-error" class="field-error" hidden></p></div>
+      <div><label for="article-body">본문</label><textarea id="article-body" rows="6" required maxlength="4000"></textarea><p id="article-body-error" class="field-error" hidden></p></div>
       <button id="article-save" type="submit" class="primary" disabled>서버에 저장</button>
     </form>
     <div class="article-actions">

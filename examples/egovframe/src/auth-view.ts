@@ -3,7 +3,7 @@ import { Scope } from '../../../packages/core/dist/index.js';
 import { AuthClient, AuthError } from './auth-client.js';
 
 /** Example login panel; does not gate business authorization on client-side roles. */
-export function mountAuth(root: HTMLElement, client = new AuthClient(), onRender?: () => void): { dispose: () => void } {
+export function mountAuth(root: HTMLElement, client = new AuthClient(), onRender?: () => void, beforeLogout?: () => void) {
   const scope = new Scope(); scope.add(() => client.dispose());
   function get<T extends HTMLElement>(selector: string): T {
     const element = root.querySelector<T>(selector);
@@ -54,9 +54,9 @@ export function mountAuth(root: HTMLElement, client = new AuthClient(), onRender
     const secret = password.value; password.value = '';
     void run(() => client.login(id.value, secret));
   });
-  listen(logout, 'click', () => { password.value = ''; void run(() => client.logout()); });
+  listen(logout, 'click', () => { password.value = ''; beforeLogout?.(); void run(() => client.logout()); });
   listen(refresh, 'click', () => { void run(() => client.refresh()); });
   scope.add(() => { password.value = ''; message.textContent = ''; root.dataset['authState'] = 'disposed'; });
   render(); void run(() => client.refresh());
-  return { dispose: () => scope.dispose() };
+  return { refresh: () => run(() => client.refresh()), dispose: () => scope.dispose() };
 }

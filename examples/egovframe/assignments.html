@@ -1,0 +1,31 @@
+<section id="assignments" class="assignments" aria-labelledby="assignments-heading" aria-busy="false">
+  <h2 id="assignments-heading">업무 배정표</h2>
+  <div class="assignment-actions">
+    <form id="assignments-search-form" hidden>
+      <div><label for="assignments-search">업무명 또는 번호</label><input id="assignments-search" type="search" maxlength="100"></div>
+      <button id="assignments-filter" type="submit">검색</button>
+    </form>
+    <button id="assignments-reload" type="button" disabled>다시 조회</button>
+    <button id="assignments-save" type="button" class="primary" disabled>배정표 저장</button>
+    <button id="assignments-discard" type="button" disabled>변경 취소</button>
+  </div>
+  <p id="assignments-status" role="status"></p>
+  <p id="assignments-error" class="field-error" role="alert" hidden></p>
+  <div id="assignments-results" hidden>
+    <p id="assignments-count" aria-live="polite"></p>
+    <p id="assignments-current-row"></p>
+    <p id="assignments-help">화살표로 셀 이동, Shift와 화살표로 범위 선택, Enter 또는 F2로 편집, Ctrl+C와 Ctrl+V로 복사·붙여넣기, Esc로 셀 편집 취소.</p>
+    <div id="assignments-grid" role="grid" tabindex="0" aria-labelledby="assignments-heading" aria-describedby="assignments-help" aria-colcount="2" aria-rowcount="1" aria-multiselectable="true">
+      <div class="assignments-header" role="row" aria-rowindex="1">
+        <div id="assignments-task-name" role="columnheader" aria-colindex="1">업무명</div>
+        <div id="assignments-estimated-hours" role="columnheader" aria-colindex="2">예상 시간</div>
+      </div>
+      <div id="assignments-viewport" role="presentation"><div id="assignments-rows" role="rowgroup"></div></div>
+    </div>
+  </div>
+  <div id="assignments-comparison" hidden>
+    <h3>서버의 업무 배정표</h3>
+    <ul id="assignments-remote-rows"></ul>
+    <button id="assignments-reconcile" type="button" disabled>서버 기준으로 내 변경 유지</button>
+  </div>
+</section>

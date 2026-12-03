@@ -92,7 +92,8 @@ export class AssignmentsClient {
   get canOpen(): boolean { return !this.#disposed && this.session() !== undefined; }
   get visible(): boolean { return !this.#disposed && this.#owner !== undefined && this.session()?.userId === this.#owner; }
   get canEdit(): boolean { return this.visible && this.#active?.action !== 'refresh'; }
-  get canSave(): boolean { return this.visible && !this.busy && this.dirty && !this.#needsRefresh; }
+  get canSubmit(): boolean { return this.visible && !this.busy && !this.#needsRefresh; }
+  get canSave(): boolean { return this.canSubmit && this.dirty; }
   get canRefresh(): boolean { return this.canOpen && !this.busy; }
   get canDiscard(): boolean {
     return this.#owner !== undefined && !this.busy && (!this.visible || this.dirty || this.#remote !== undefined);
@@ -151,7 +152,7 @@ export class AssignmentsClient {
     if (this.busy) return 'busy';
     const session = this.session();
     if (!session || !this.visible) return 'unauthorized';
-    if (this.#needsRefresh) return 'refresh_required';
+    if (!this.canSubmit) return 'refresh_required';
     const sent = this.#dataset.getChanges().updated.map(row => row.values);
     if (!sent.length) return 'ready';
     if (sent.some(row => !row.taskName.trim())) return 'invalid';

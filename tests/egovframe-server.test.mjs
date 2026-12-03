@@ -128,16 +128,20 @@ test('same-origin board-work requires a WRE, authentication, editor and backend;
   assert.match(html, /data-host-session="true"/);
   assert.match(html, /data-article-editor="enabled"/);
   assert.match(html, /id="article-editor"/);
+  assert.match(html, /data-open-work="assignments"/);
+  assert.match(html, /role="tablist"/);
+  assert.match(html, /id="assignments-panel"/);
   assert.doesNotMatch(html, /id="authentication"/);
   const home = await fetch(base + '/');
   assert.match(home.headers.get('content-security-policy'), /frame-ancestors 'none'$/);
   assert.doesNotMatch(home.headers.get('content-security-policy'), /unsafe-(?:inline|eval)/);
   const homeHtml = await home.text();
   assert.match(homeHtml, /id="authentication"/); assert.match(homeHtml, /id="article-editor"/);
+  assert.match(homeHtml, /data-work-panel="assignments"/);
   assert.doesNotMatch(homeHtml, /data-host-session="true"/);
   const list = await fetch(base + '/board-list');
   assert.match(list.headers.get('content-security-policy'), /frame-ancestors 'self'$/);
-  assert.doesNotMatch(await list.text(), /data-host-session="true"|id="article-editor"/);
+  assert.doesNotMatch(await list.text(), /data-host-session="true"|id="article-editor"|data-open-work|id="assignments-panel"/);
   const api = await fetch(base + '/api/egov/auth/articles/BBS_TEST/12', { headers: { 'X-Stempeed-Request': '1' } });
   assert.equal(api.status, 401);
   assert.match(api.headers.get('content-security-policy'), /frame-ancestors 'none'$/);
@@ -209,7 +213,10 @@ test('eGov HTML and every runtime module are served with restrictive headers', a
       assert.ok(match[1].startsWith('.')); todo.push(new URL(match[1], url).href);
     }
   }
-  assert.equal(seen.size, 10);
+  assert.equal(seen.size, 18);
+  for (const name of ['board-view', 'board-grid', 'work-tabs', 'form-input', 'assignments-client', 'assignments-view', 'assignments-grid', 'grid-controls']) {
+    assert.ok(seen.has(new URL(`/examples/egovframe/dist/${name}.js`, base).href), name);
+  }
   assert.ok(seen.has(new URL('/examples/egovframe/dist/editor-client.js', base).href));
   assert.ok(seen.has(new URL('/examples/egovframe/dist/editor-view.js', base).href));
   assert.ok(seen.has(new URL('/examples/egovframe/dist/auth-client.js', base).href));

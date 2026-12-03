@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Scope } from '../../../packages/core/dist/index.js';
 import type { ArticleEditor, ArticleRef, EditorOutcome } from './editor-client.js';
+import { element, listen, showInputError, textError, textareaValue, trackTextInput } from './form-input.js';
 
 const messages: Record<Exclude<EditorOutcome, 'disposed'>, string> = {
   idle: '게시물 목록에서 편집할 글을 선택하세요.',
@@ -18,10 +19,6 @@ const messages: Record<Exclude<EditorOutcome, 'disposed'>, string> = {
   reconcile: '서버 게시물과 현재 초안을 비교하세요. 확인하면 수정한 부분은 초안으로 유지됩니다.',
 };
 
-function textareaValue(value: string | undefined): string {
-  return value?.replace(/\r\n?/g, '\n') ?? '';
-}
-
 /** DOM and composition state for the opt-in single-article example. */
 export function mountEditor(root: HTMLElement, client: ArticleEditor, onUnauthorized?: () => void): {
   readonly open: (ref: ArticleRef) => Promise<void>;
@@ -31,15 +28,7 @@ export function mountEditor(root: HTMLElement, client: ArticleEditor, onUnauthor
 } {
   const scope = new Scope();
   scope.add(() => client.dispose());
-  function get<T extends HTMLElement>(selector: string): T {
-    const target = root.querySelector<T>(selector);
-    if (!target) throw new Error(`Missing article editor element: ${selector}`);
-    return target;
-  }
-  function listen(target: EventTarget, type: string, handler: EventListener): void {
-    target.addEventListener(type, handler);
-    scope.add(() => target.removeEventListener(type, handler));
-  }
+  const get = <T extends HTMLElement>(selector: string): T => element(root, selector);
   const form = get<HTMLFormElement>('#article-form');
   const title = get<HTMLInputElement>('#article-title');
   const body = get<HTMLTextAreaElement>('#article-body');
@@ -54,7 +43,12 @@ export function mountEditor(root: HTMLElement, client: ArticleEditor, onUnauthor
   const remoteTitle = get('#article-server-title');
   const remoteBody = get('#article-server-body');
   const remoteVersion = get('#article-server-version');
-  const composing = new Set<EventTarget>();
+  const titleError = get('#article-title-error');
+  const bodyError = get('#article-body-error');
+  const titleInput = trackTextInput(scope, title, complete => { if (complete) edit('title', title.value); render(); });
+  const bodyInput = trackTextInput(scope, body, complete => { if (complete) edit('body', body.value); render(); });
+  const composing = (): boolean => titleInput.composing || bodyInput.composing;
+  let validationAttempted = false;
   const confirmLeave = (event: BeforeUnloadEvent): void => event.preventDefault();
   scope.add(() => window.removeEventListener('beforeunload', confirmLeave));
 
@@ -67,24 +61,33 @@ export function mountEditor(root: HTMLElement, client: ArticleEditor, onUnauthor
     reference.textContent = article ? `${article.boardId} · 게시물 ${article.articleId} · 버전 ${article.version}` : '';
     const summary = client.dirty ? '미저장 초안이 있습니다.' : client.canOpen ? '' : '로그인 후 편집할 수 있습니다.';
     if (draft.textContent !== summary) draft.textContent = summary;
-    if (!article) composing.clear();
-    const compositionChanged = (composing.has(title) && title.value !== article?.title) ||
-      (composing.has(body) && body.value !== bodyValue);
+    if (!article) {
+      titleInput.endComposition();
+      bodyInput.endComposition();
+      validationAttempted = false;
+    }
+    const compositionChanged = (titleInput.composing && title.value !== article?.title) ||
+      (bodyInput.composing && body.value !== bodyValue);
     const unsaved = client.dirty || client.saving || compositionChanged;
     root.dataset['unsaved'] = String(unsaved);
     if (unsaved) window.addEventListener('beforeunload', confirmLeave);
     else window.removeEventListener('beforeunload', confirmLeave);
-    if (!composing.has(title) && title.value !== (article?.title ?? '')) title.value = article?.title ?? '';
-    if (!composing.has(body) && body.value !== bodyValue) body.value = bodyValue;
+    titleInput.sync(article?.title ?? '');
+    bodyInput.sync(bodyValue);
     title.disabled = body.disabled = !client.canEdit;
-    save.disabled = !client.canSave || composing.size > 0;
-    refresh.disabled = !client.canRefresh || composing.size > 0;
-    discard.disabled = !client.canDiscard || composing.size > 0;
+    save.disabled = !client.canSave || composing();
+    refresh.disabled = !client.canRefresh || composing();
+    discard.disabled = !client.canDiscard || composing();
     comparison.hidden = !remote;
-    reconcile.disabled = !remote || client.busy || composing.size > 0;
+    reconcile.disabled = !remote || client.busy || composing();
     remoteTitle.textContent = remote?.title ?? '';
     remoteBody.textContent = remote?.body ?? '';
     remoteVersion.textContent = remote?.version ?? '';
+    if (validationAttempted) validate();
+    else {
+      showInputError(title, titleError, '');
+      showInputError(body, bodyError, '');
+    }
   }
   function report(outcome: Exclude<EditorOutcome, 'disposed'>): void {
     root.dataset['editorState'] = outcome;
@@ -112,33 +115,35 @@ export function mountEditor(root: HTMLElement, client: ArticleEditor, onUnauthor
     }
     client.edit(key, value);
   }
-  for (const [key, field] of [['title', title], ['body', body]] as const) {
-    listen(field, 'compositionstart', () => { composing.add(field); render(); });
-    listen(field, 'compositionend', () => {
-      composing.delete(field);
-      edit(key, field.value);
-      render();
-    });
-    listen(field, 'input', event => {
-      if (event instanceof InputEvent && event.isComposing) composing.add(field);
-      if (!composing.has(field)) edit(key, field.value);
-      render();
-    });
+  function validate(focusInvalid = false): boolean {
+    const titleIssue = titleInput.composing ? '' : textError(title.value, '제목', title.maxLength);
+    const bodyIssue = bodyInput.composing ? '' : textError(body.value, '본문', body.maxLength);
+    showInputError(title, titleError, titleIssue);
+    showInputError(body, bodyError, bodyIssue);
+    if (focusInvalid) {
+      if (titleIssue) title.focus();
+      else if (bodyIssue) body.focus();
+    }
+    return !titleIssue && !bodyIssue;
   }
-  listen(form, 'submit', event => {
+  for (const field of [title, body]) listen(scope, field, 'invalid', () => { validationAttempted = true; validate(); });
+  listen(scope, form, 'submit', event => {
     event.preventDefault();
-    if (client.canSave && !composing.size) void run('saving', '게시물을 저장하고 있습니다. 계속 편집할 수 있습니다.', () => client.save());
+    if (!client.canSave || composing()) return;
+    validationAttempted = true;
+    if (!validate(true)) { report('invalid'); return; }
+    void run('saving', '게시물을 저장하고 있습니다. 계속 편집할 수 있습니다.', () => client.save());
   });
-  listen(refresh, 'click', () => {
-    if (client.canRefresh && !composing.size) void run('refreshing', '서버 게시물을 확인하고 있습니다.', () => client.refresh());
+  listen(scope, refresh, 'click', () => {
+    if (client.canRefresh && !composing()) void run('refreshing', '서버 게시물을 확인하고 있습니다.', () => client.refresh());
   });
-  listen(reconcile, 'click', () => {
-    if (!client.remote || client.busy || composing.size) return;
+  listen(scope, reconcile, 'click', () => {
+    if (!client.remote || client.busy || composing()) return;
     const outcome = client.reconcile();
     if (outcome !== 'disposed') report(outcome);
   });
-  listen(discard, 'click', () => {
-    if (!client.canDiscard || composing.size) return;
+  listen(scope, discard, 'click', () => {
+    if (!client.canDiscard || composing()) return;
     const outcome = client.discard();
     if (outcome !== 'disposed') report(outcome);
   });
@@ -146,15 +151,14 @@ export function mountEditor(root: HTMLElement, client: ArticleEditor, onUnauthor
   report('idle');
   return {
     async open(ref) {
-      if (composing.size) { report('dirty'); return; }
+      if (composing()) { report('dirty'); return; }
       const outcome = await run('opening', '편집할 게시물을 불러오고 있습니다.', () => client.open(ref));
       if (!scope.disposed && outcome === 'ready' && !title.disabled) title.focus();
     },
     render,
     finishComposition() {
-      if (composing.has(title)) edit('title', title.value);
-      if (composing.has(body)) edit('body', body.value);
-      composing.clear();
+      if (titleInput.endComposition()) edit('title', title.value);
+      if (bodyInput.endComposition()) edit('body', body.value);
     },
     dispose: () => scope.dispose(),
   };

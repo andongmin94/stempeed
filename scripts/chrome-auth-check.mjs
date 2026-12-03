@@ -13,7 +13,7 @@ export async function chromeAuthCheck(url) {
 export async function chromeChecks(url, pathname, expressions) {
   const target = new URL(url);
   if (target.protocol !== 'http:' || target.hostname !== '127.0.0.1' || !target.port || target.username || target.password ||
-      !['/', '/tests/auth-live.html', '/nexacro/index.html'].includes(pathname) || target.pathname !== pathname || target.search || target.hash) {
+      !['/', '/board-list', '/tests/auth-live.html', '/nexacro/index.html'].includes(pathname) || target.pathname !== pathname || target.search || target.hash) {
     throw new TypeError('Only the isolated loopback example is allowed');
   }
   const profile = await mkdtemp(join(tmpdir(), 'stempeed-auth-chrome-'));
@@ -22,6 +22,7 @@ export async function chromeChecks(url, pathname, expressions) {
     '--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank',
   ], { stdio: 'ignore' });
   let socket; let stopped = false; let launchFailed = false; let timer;
+  let closingNormally = false;
   let serial = 0;
   const pending = new Map(); const events = new Map();
   browser.once('error', () => { launchFailed = true; });
@@ -100,6 +101,8 @@ export async function chromeChecks(url, pathname, expressions) {
       if (!pass) break;
     }
     const version = await command('Browser.getVersion');
+    await command('Browser.close');
+    closingNormally = true;
     // Return only test-owned labels/counts, never DOM, credentials or identity data.
     return { pass, checks, stage, version: version.product };
   };
@@ -109,7 +112,7 @@ export async function chromeChecks(url, pathname, expressions) {
     ]);
   } finally {
     stopped = true; clearTimeout(timer); socket?.close(); failPending();
-    browser.kill('SIGTERM');
+    if (!closingNormally) browser.kill('SIGTERM');
     let killTimer;
     await Promise.race([exited, new Promise(resolve => { killTimer = setTimeout(() => { browser.kill('SIGKILL'); resolve(); }, 1000); })]);
     clearTimeout(killTimer);

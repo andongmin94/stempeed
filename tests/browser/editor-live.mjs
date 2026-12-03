@@ -113,6 +113,16 @@ export async function exerciseArticleForm(reloaded) {
       title.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
       expectLeaveGuard('canceled_composition_allows_leave', false);
 
+      stage = 'article_field_validation';
+      input('#article-title', '   ');
+      find('#article-save').click();
+      await wait(() => find('#article-editor').dataset.editorState === 'invalid' &&
+        document.activeElement === title && title.getAttribute('aria-invalid') === 'true' &&
+        title.getAttribute('aria-errormessage') === 'article-title-error' && !find('#article-title-error').hidden);
+      input('#article-title', seededTitle);
+      if (title.hasAttribute('aria-invalid') || !find('#article-title-error').hidden) throw new Error(stage);
+      expectLeaveGuard('correcting_invalid_title_allows_leave', false);
+
       input('#article-title', savedTitle);
       expectLeaveGuard('edited_title_blocks_leave', true);
       await wait(() => !find('#article-save').disabled);

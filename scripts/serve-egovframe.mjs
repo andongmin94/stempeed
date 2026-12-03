@@ -25,7 +25,9 @@ const routes = new Map([
   ['/board-list', ['examples/egovframe/board-list.html', 'text/html; charset=utf-8']],
   ['/board-work', ['examples/egovframe/board-list.html', 'text/html; charset=utf-8']],
   ['/styles.css', ['examples/egovframe/styles.css', 'text/css; charset=utf-8']],
-  ...['main', 'board-contract', 'board-client', 'auth-client', 'auth-view', 'editor-client', 'editor-view'].map(name => [
+  ['/assignments.css', ['examples/egovframe/assignments.css', 'text/css; charset=utf-8']],
+  ...['main', 'board-contract', 'board-client', 'board-view', 'auth-client', 'auth-view', 'editor-client', 'editor-view',
+    'work-tabs', 'assignments-client', 'assignments-view', 'assignments-grid', 'grid-controls', 'board-grid', 'form-input'].map(name => [
     `/examples/egovframe/dist/${name}.js`, [`examples/egovframe/dist/${name}.js`, 'text/javascript; charset=utf-8'],
   ]),
   ...['index', 'schema'].map(name => [
@@ -164,7 +166,13 @@ export function createEgovDevServer({ backend, nexacroHostOrigin, nexacroWreDir,
         body = content.toString('utf8').replace('<!-- article-editor -->', () => articleEditor);
         if (editing) {
           const main = boardWork ? '<main data-host-session="true" data-article-editor="enabled" ' : '<main data-article-editor="enabled" ';
-          body = body.replace('<main ', main);
+          const [menu, assignments] = await Promise.all(['work-menu', 'assignments'].map(name =>
+            readFile(resolve(root, `examples/egovframe/${name}.html`), 'utf8')));
+          body = body.replace('<main ', main)
+            .replace('<!-- work-menu -->', () => menu)
+            .replace('<!-- assignments-panel -->', () =>
+              `<div id="assignments-panel" data-work-panel="assignments" hidden>${assignments}</div>`)
+            .replace('</head>', '<link rel="stylesheet" href="/assignments.css"></head>');
         }
       }
       if (boardWork) response.setHeader('Content-Security-Policy', contentPolicy + "'self'");

@@ -36,6 +36,13 @@ td { overflow-wrap: anywhere; max-width: 480px; }
 nav { display: flex; justify-content: end; gap: 8px; padding-top: 20px; }
 nav form div { flex: 0 1 7rem; }
 footer { margin-top: 24px; font-size: 12px; }
+#work-menu { justify-content: flex-start; flex-wrap: wrap; padding: 12px 0; }
+.work-tabs { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid #a7b8c4; padding-bottom: 6px; }
+.work-tabs [role="tablist"] { display: flex; gap: 4px; flex-wrap: wrap; }
+.work-tabs [role="tab"] { border-color: transparent; background: transparent; }
+.work-tabs [aria-selected="true"] { color: #104e54; border-bottom: 3px solid #185f66; font-weight: 700; }
+.work-tabs [data-close-work] { padding: 5px 8px; font-size: 13px; }
+#board-results td[aria-selected="true"] { background: #e1f0f3; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media(max-width: 600px) { header span:last-child { max-width: 160px; font-size: 10px; } main { padding: 24px 16px; } section { padding: 18px; } }
 .board-list { padding: 16px; }

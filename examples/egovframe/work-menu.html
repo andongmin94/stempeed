@@ -1,0 +1,13 @@
+  <nav id="work-menu" aria-label="업무 메뉴">
+    <button type="button" data-open-work="board">게시판 열기</button>
+    <button type="button" data-open-work="assignments" disabled>업무 배정표 열기</button>
+  </nav>
+  <div class="work-tabs">
+    <div role="tablist" aria-label="열린 업무">
+      <button type="button" id="tab-board" data-work-tab="board" role="tab" aria-controls="board-panel" aria-selected="true">게시판</button>
+      <button type="button" id="tab-assignments" data-work-tab="assignments" role="tab" aria-controls="assignments-panel" aria-selected="false" tabindex="-1" hidden>업무 배정표</button>
+    </div>
+    <button type="button" data-close-work="board">게시판 닫기</button>
+    <button type="button" data-close-work="assignments" hidden>업무 배정표 닫기</button>
+  </div>
+  <p id="work-empty" hidden>업무 메뉴에서 열 화면을 선택하세요.</p>

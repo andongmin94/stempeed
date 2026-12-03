@@ -165,8 +165,8 @@ this.closeEmbeddedBoard = function() {
     if (this.hostAuth) {
         var frame = this.hostWindow.document.querySelector('iframe[src="' + this.hostWindow.location.origin + '/board-work"]');
         var boardDocument = frame && frame.contentDocument;
-        if (boardDocument && boardDocument.querySelector('#article-editor[data-unsaved="true"]') &&
-            !this.confirm("저장하지 않은 변경이 있습니다. 게시판을 닫으시겠습니까?")) return;
+        if (boardDocument && boardDocument.querySelector('[data-unsaved="true"]') &&
+            !this.confirm("저장하지 않은 변경이 있습니다. 업무 화면을 닫으시겠습니까?")) return;
     }
     var browser = this.removeChild("BoardBrowser");
     if (!browser) return;

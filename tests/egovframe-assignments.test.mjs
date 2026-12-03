@@ -22,7 +22,10 @@ test('assignment paste is atomic, joins edits by stable ID, and retains explicit
     return response([first, second]);
   });
   assert.equal(client.canEdit, false);
+  assert.equal(client.canSubmit, false);
   assert.equal(await client.refresh(), 'ready');
+  assert.equal(client.canSubmit, true);
+  assert.equal(client.canSave, false);
   assert.equal(client.editMany([{ id: 1, patch: { taskName: 'valid' } }, { id: 2, patch: { estimatedHours: 1.5 } }]), false);
   assert.deepEqual(client.rows, [first, second]);
   assert.equal(client.editMany([
@@ -75,6 +78,9 @@ test('conflict locks resubmission, and explicit reconciliation keeps prior chang
   await client.refresh();
   client.editMany([{ id: 1, patch: { estimatedHours: 7 } }, { id: 2, patch: { taskName: '내 작업' } }]);
   assert.equal(await client.save(), 'conflict');
+  assert.equal(client.canEdit, true);
+  assert.equal(client.canSubmit, false);
+  assert.equal(client.canSave, false);
   assert.equal(await client.save(), 'refresh_required');
   assert.equal(patchCount, 1);
   latest = [ack(first, { taskName: '다른 사람의 제목' }), second];
@@ -82,6 +88,7 @@ test('conflict locks resubmission, and explicit reconciliation keeps prior chang
   assert.deepEqual(client.remote, latest);
   assert.equal(client.rows[0].taskName, first.taskName);
   assert.equal(client.reconcile(), 'ready');
+  assert.equal(client.canSubmit, true);
   assert.deepEqual(client.rows, [ack(first, { taskName: '다른 사람의 제목', estimatedHours: 7 }), { ...second, taskName: '내 작업' }]);
   assert.equal(await client.save(), 'saved');
   assert.equal(client.dirty, false);
@@ -103,10 +110,12 @@ test('partial acknowledgement is uncertain, and readback of a committed batch pr
   latest = [ack(first, { estimatedHours: 7 }), ack(second, { taskName: '전송' })];
   pending.resolve(response(latest.slice(1)));
   assert.equal(await saving, 'uncertain');
+  assert.equal(client.canSubmit, false);
   assert.equal(await client.save(), 'refresh_required');
   assert.equal(patchCount, 1);
   assert.equal(client.rows[0].version, '0');
   assert.equal(await client.refresh(), 'ready');
+  assert.equal(client.canSubmit, true);
   assert.deepEqual(client.rows, [ack(first), latest[1]]);
   assert.equal(client.dirty, true);
 });

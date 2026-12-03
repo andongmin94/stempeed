@@ -10,6 +10,8 @@
 <main class="board-list" data-state="idle">
   <h1 id="board-heading">게시판 목록</h1>
   <p id="host-session-status" role="status" hidden></p>
+  <!-- work-menu -->
+  <div id="board-panel" data-work-panel="board">
   <form id="search-form" role="search" aria-label="게시물 검색">
     <input type="hidden" id="board-id" value="BBSMSTR_AAAAAAAAAAAA">
     <div><label for="keyword">제목 검색</label><input id="keyword" maxlength="200" autocomplete="off"></div>
@@ -35,6 +37,8 @@
     </nav>
   </section>
   <!-- article-editor -->
+  </div>
+  <!-- assignments-panel -->
 </main>
 </body>
 </html>

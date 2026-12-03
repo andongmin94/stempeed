@@ -11,6 +11,8 @@ import { authSmoke } from './smoke-egov-auth.mjs';
 import { chromeDump } from './chrome-check.mjs';
 import { chromeChecks } from './chrome-auth-check.mjs';
 import { exerciseArticleForm, exerciseHostSession } from '../tests/browser/editor-live.mjs';
+import { exerciseAssignments, exerciseAssignmentScale } from '../tests/browser/assignments-live.mjs';
+import { exerciseAssignmentsGrid } from '../tests/browser/assignments-grid.mjs';
 import { BoardClient } from '../examples/egovframe/dist/board-client.js';
 const pin = JSON.parse(await readFile(new URL('../integrations/egovframe/upstream.json', import.meta.url), 'utf8'));
 const datasetMode = process.env.STEMPEED_EGOV_DATASET;
@@ -78,6 +80,7 @@ try {
   const authentication = await authSmoke(origin, process.env.STEMPEED_BROWSER_CHECK === '1');
   let articleEditing;
   let sharedSession;
+  let assignments;
   if (editor) {
     const list = await chromeDump(origin + '/board-list');
     assert.match(list.html, /<main[^>]*data-state="ready"/);
@@ -90,11 +93,20 @@ try {
     const host = await chromeChecks(origin + '/nexacro/index.html', '/nexacro/index.html', [`(${exerciseHostSession})()`]);
     assert.ok(host.pass, `Shared session browser workflow stopped at ${host.stage}`);
     sharedSession = { host: 'HTML test fixture', browser: host.version, browserChecks: host.checks };
+    const workload = await chromeChecks(origin, '/', [`(${exerciseAssignments})()`]);
+    assert.ok(workload.pass, `Assignments browser workflow stopped at ${workload.stage}`);
+    const scale = await chromeChecks(origin, '/', [`(${exerciseAssignmentScale})()`]);
+    assert.ok(scale.pass, `Database grid workflow stopped at ${scale.stage}`);
+    const grid = await chromeChecks(origin + '/board-list', '/board-list', [`(${exerciseAssignmentsGrid})()`]);
+    assert.ok(grid.pass, `Large grid browser workflow stopped at ${grid.stage}`);
+    assignments = { browser: workload.version, browserChecks: workload.checks, databaseGridChecks: scale.checks,
+      syntheticGridChecks: grid.checks };
   }
   const report = {
     authentication,
     articleEditing,
     sharedSession,
+    assignments,
     readOnlyBoardDocument: editor ? 'pass' : 'not run',
     sourceCommit: pin.commit, backendVersion: pin.version, node: process.version,
     datasetMode, initialRowCount: count, publicList: 'pass',
