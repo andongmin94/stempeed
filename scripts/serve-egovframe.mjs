@@ -5,6 +5,7 @@ import { readFile, realpath } from 'node:fs/promises';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createAuthHandler } from './egov-auth.mjs';
+import { screenPreview } from '../tools/xfdl/preview-route.mjs';
 import { boardQuery, readBoardJson } from '../examples/egovframe/dist/board-contract.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -66,8 +67,9 @@ function reply(response, status, error) {
 }
 
 /** Loopback development bridge for public board reads and explicitly enabled authenticated routes. */
-export function createEgovDevServer({ backend, nexacroHostOrigin, nexacroWreDir, timeoutMs = 8000, auth = false, editor = false, authOptions = {}, authTests = false, sso, assistantAudit } = {}) {
+export function createEgovDevServer({ backend, nexacroHostOrigin, nexacroWreDir, previewScreen, timeoutMs = 8000, auth = false, editor = false, authOptions = {}, authTests = false, sso, assistantAudit } = {}) {
   const origin = backendOrigin(backend);
+  const preview = previewScreen === undefined ? undefined : screenPreview(previewScreen);
   const frameHost = backendOrigin(nexacroHostOrigin);
   const wre = nexacroWreDir === undefined ? undefined : realpathSync.native(nexacroWreDir);
   if (wre && !statSync(wre).isDirectory()) throw new TypeError('Nexacro WRE output must be a directory');
@@ -98,6 +100,9 @@ export function createEgovDevServer({ backend, nexacroHostOrigin, nexacroWreDir,
       if (!request.url?.startsWith('/') || request.url.startsWith('//')) throw new TypeError('Invalid request target');
       url = new URL(request.url, local);
     } catch { reply(response, 400, 'invalid_request'); return; }
+    if (preview && url.pathname.startsWith('/preview/')) {
+      await preview(request, response, url); return;
+    }
     if (authentication && authTests && request.method === 'GET' && ['/tests/auth-live.html', '/tests/auth-live.mjs'].includes(url.pathname)) {
       try {
         const html = url.pathname.endsWith('.html');

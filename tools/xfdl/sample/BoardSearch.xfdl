@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FDL version="2.1">
+  <Form id="BoardSearch" width="720" height="300" titletext="공개 게시물 검색">
+    <Layouts>
+      <Layout width="720" height="300">
+        <Static id="Heading" left="20" top="20" width="350" height="30" text="제목으로 게시물을 조회합니다."/>
+        <Edit id="Keyword" left="20" top="66" width="340" height="34" accessibilitylabel="제목 검색" maxlength="200"/>
+        <Button id="Search" left="375" top="66" width="90" height="34" text="조회" onclick="findBoards"/>
+        <Static id="Result" left="20" top="130" width="440" height="30" text="검색어를 입력하세요."/>
+      </Layout>
+    </Layouts>
+    <Script type="xscript5.1"><![CDATA[
+this.findBoards = function() {
+    var form = this;
+    var keyword = this.Keyword.value || "";
+    var url = "/api/egov/board?bbsId=BBSMSTR_AAAAAAAAAAAA&pageIndex=1&searchCnd=0&searchWrd=" + encodeURIComponent(keyword);
+    this.Search.set_enable(false);
+    window.fetch(url).then(function(response) {
+        if (!response.ok) throw new Error("board_read");
+        return response.json();
+    }).then(function(data) {
+        if (String(data.resultCode) !== "200") throw new Error("board_read");
+        form.Result.set_text("조회 결과 " + data.result.resultCnt + "건");
+    }).catch(function() {
+        form.Result.set_text("조회하지 못했습니다.");
+    }).then(function() { form.Search.set_enable(true); });
+};
+    ]]></Script>
+  </Form>
+</FDL>

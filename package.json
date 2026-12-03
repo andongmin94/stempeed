@@ -14,11 +14,12 @@
   "scripts": {
     "build": "tsc -b --pretty false",
     "clean": "tsc -b --clean",
-    "test": "npm run build && node --test tests/core.test.mjs tests/data.test.mjs tests/schema.test.mjs tests/text-draft.test.mjs tests/policy.test.mjs tests/server.test.mjs tests/egovframe-contract.test.mjs tests/egovframe-client.test.mjs tests/egovframe-server.test.mjs tests/egovframe-regressions.test.mjs tests/egovframe-auth-server.test.mjs tests/egovframe-auth-client.test.mjs tests/egovframe-editor-client.test.mjs tests/egovframe-editor-server.test.mjs tests/egovframe-assignments.test.mjs tests/egovframe-grid-controls.test.mjs tests/egovframe-xlsx.test.mjs tests/adoption.test.mjs",
+    "test": "npm run build && node --test tests/core.test.mjs tests/data.test.mjs tests/schema.test.mjs tests/text-draft.test.mjs tests/policy.test.mjs tests/server.test.mjs tests/egovframe-contract.test.mjs tests/egovframe-client.test.mjs tests/egovframe-server.test.mjs tests/egovframe-regressions.test.mjs tests/egovframe-auth-server.test.mjs tests/egovframe-auth-client.test.mjs tests/egovframe-editor-client.test.mjs tests/egovframe-editor-server.test.mjs tests/egovframe-assignments.test.mjs tests/egovframe-grid-controls.test.mjs tests/egovframe-xlsx.test.mjs tests/xfdl-conversion.test.mjs tests/adoption.test.mjs",
     "guard": "node scripts/check-policy.mjs",
     "check": "npm run guard && npm test",
     "dev": "npm run build && node scripts/serve.mjs",
     "dev:egovframe": "npm run build && node scripts/serve-egovframe.mjs",
+    "preview:screen": "npm run build && node tools/xfdl/preview.mjs tools/xfdl/generated/screen.html",
     "test:egovframe:live": "npm run build && node scripts/smoke-egovframe.mjs"
   },
   "devDependencies": {

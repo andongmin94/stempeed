@@ -1,0 +1,8 @@
+{
+  "action": "public-board-count",
+  "boardId": "BBSMSTR_AAAAAAAAAAAA",
+  "input": "Keyword",
+  "button": "Search",
+  "output": "Result",
+  "handler": "findBoards"
+}

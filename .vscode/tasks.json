@@ -1,0 +1,9 @@
+{
+  "version": "2.0.0",
+  "tasks": [{
+    "label": "Stempeed Screen Preview",
+    "type": "npm",
+    "script": "preview:screen",
+    "problemMatcher": []
+  }]
+}
