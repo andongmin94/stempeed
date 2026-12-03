@@ -49,10 +49,15 @@ origin 정책, 세션/CSRF, 실패·취소·롤백 조건을 실증해야 한다
 `BoardClient`는 예제 내부의 조회 조정자이며 공개 Transaction API가 아니다.
 정규 행은 Dataset만 소유한다. 입력 검색 조건·pending·마지막 성공 페이지는 지역 표시/전송 메타데이터다.
 `replace` 직전 요청 시작 revision과 dirty 상태를 확인해 읽기 응답으로 편집을 지우지 않는다.
-쓰기/부분 승인과 Nexacro session Bridge는 아직 별도 미구현 경계다. 인증 예제 경계는 다음 절을 따른다.
+게시글 한 건의 저장은 아래 G1b 예제가 담당한다. 범용 Transaction과 Nexacro session Bridge는 후속 경계다.
 
 ## G1b-auth 예제 경계
 AuthClient/AuthView는 인증 메타데이터/비밀번호 입력만 관리한다. 업무 데이터는 여전히 Dataset이다.
 개발 서버의 opt-in auth handler는 제한된 세션 vault이며 upstream JWT를 브라우저에 전달하지 않는다.
-session/login/logout만 제공하고 기존 /board 읽기 proxy는 익명으로 남긴다. 운영 BFF/권한 시스템으로 간주하지 않는다.
-조건부 저장 및 보이지 않는 열 보존의 선행 조건은 ADR-0006을 따른다.
+session/login/logout을 제공하고 기존 /board 읽기 proxy는 익명으로 남긴다.
+
+## G1b 게시글 편집 예제
+
+브라우저의 `ArticleEditor`는 선택한 게시글을 한 행의 Dataset으로 관리한다. 저장 시점의 스냅샷을 응답과 대조해 확정한 뒤, 전송 중 추가된 편집을 초안으로 유지한다.
+인증된 개발 서버는 `/api/egov/auth/articles/{boardId}/{articleId}`의 GET/PATCH를 고정된 Java 확장 경로로 전달한다. PATCH에서 same-origin과 세션 CSRF 토큰을 검사한다.
+Java 확장은 최초 작성자 또는 관리자 권한과 버전을 확인하고 HSQL에서 제목·본문만 조건부 갱신한다. 실행 조건과 충돌 처리는 [ADR-0006](decisions/0006-egovframe-auth-and-write-boundary.md)을 따른다.

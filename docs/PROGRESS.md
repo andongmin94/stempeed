@@ -1,6 +1,6 @@
 # 현재 상태
 
-현재: **pre-alpha 0.0.0 / S1 기반 + G1a 공개 조회 + G1b-auth 선택적 인증 예제**.
+현재: **pre-alpha 0.0.0 / Dataset 스키마, 공개 게시판 조회, 선택적 로그인과 한 건 조건부 저장**.
 후속 개발 기준은 `main`이다. ADR-0003의 스키마 공개 API는 제안 단계다.
 
 ## 실제 구현
@@ -12,9 +12,17 @@ Workbench 초안·오류·ARIA·키보드·조합 보류를 유지한다. core/d
 G1b-auth: opt-in 개발 서버 경계와 실제 폼으로 로그인·인증 상태 확인·로컬 로그아웃을 제공한다.
 upstream JWT는 서버 메모리에만 두며 CSRF·Origin·세션 회전/절대 만료·용량/횟수·시간 제한을 적용한다.
 기존 공개 조회는 계속 익명이다. 로그인 성공이 보호 업무 API나 운영 인증 완료를 뜻하지 않는다.
-PUT이 미노출 열도 덮어쓰고 버전 검사를 하지 않는 것을 확인하여 쓰기 경로는 열지 않았다(ADR-0006).
+별도 Java 확장에서 원작성자와 관리자가 한 건의 제목·본문을 조건부 PATCH로 저장한다. 다른 편집자가 먼저 저장하면 서버 버전과 로컬 초안을 비교할 수 있다.
+저장 중 추가 입력은 미저장 상태로 남는다. 기본 샘플은 읽기 전용 연결을 사용한다. 기존 PUT을 직접 호출하는 클라이언트에는 버전 조건이 없다.
 
 ## 검증
+2026-12-03 게시글 편집본에서 Windows Node 26.13.0 `npm run check`는 224/224개, `node scripts/smoke-browser.mjs`는 실제 URL Workbench 31/31개를 통과했다.
+Java 17·HSQL로 `mvn -B -ntp -Dtest=StempeedArticleEditorTest package`의 테스트 6개를 통과했다. Windows에서 Maven 다운로드 파일의 일시적 잠금이 풀린 뒤
+`mvn -B -ntp jar:jar spring-boot:repackage`로 같은 컴파일 결과를 패키징했다.
+확장 JAR와 합성 12건 DB를 기동해 `STEMPEED_EGOV_EDITOR=1 STEMPEED_EGOV_DATASET=seeded STEMPEED_BROWSER_CHECK=1 node scripts/smoke-egovframe.mjs`를 실행했다.
+Windows Headless Chrome 159에서 로그인·한글 제목 검색·저장 중 재편집·새로고침 후 DB 값 재조회·버전 충돌·타 계정 거부가 통과했다.
+백엔드 주소, 고정 소스 경로와 DB 초기화 방법은 [연동 안내](../integrations/egovframe/README.md)에 있다.
+
 2026-12-03 브랜치 통합본에서 Windows Node 26.13.0으로 `npm run check`를 실행해 204/204개가 통과했다.
 Windows Chrome 158 헤드리스에서 로컬 HTTP 서버의 `/tests/workbench.html` 31/31개가 통과했다.
 기본 화면의 포인터 취소와 삭제 복구 후 첫 행 포커스도 확인했다. eGovFrame 화면은 합성 HTTP 서버의 25행으로
@@ -30,7 +38,7 @@ Linux Node22.16.0/npm10.9.2/사전 설치 TypeScript5.8.3 사용. 오프라인 n
 자세한 실행 범위는 `verification/G1b-auth.md`, 조회 기록은 `verification/G1a-egovframe.md`다.
 
 ## 아직 없는 것
-보호 업무 API·편집/서버 저장·저장 중 새 편집/동시 저장 충돌 처리·전체 G1b,
+다중 행 저장, 미저장 초안의 브라우저 이탈 확인,
 범용 Transaction/Grid/Form, Nexacro 실제 호스트/원복, KRDS 테마/준수, IDE·Excel·리포트·MCP,
 운영 인증/SSO·폐쇄망 재현 빌드·지원 체계·LTS·인증/공식 채택.
 실물 Windows 한글 IME·스크린리더도 별도 미검증이다.

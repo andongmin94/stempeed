@@ -10,7 +10,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const routes = new Map([
   ['/', ['examples/egovframe/index.html', 'text/html; charset=utf-8']],
   ['/styles.css', ['examples/egovframe/styles.css', 'text/css; charset=utf-8']],
-  ...['main', 'board-contract', 'board-client', 'auth-client', 'auth-view'].map(name => [
+  ...['main', 'board-contract', 'board-client', 'auth-client', 'auth-view', 'editor-client', 'editor-view'].map(name => [
     `/examples/egovframe/dist/${name}.js`, [`examples/egovframe/dist/${name}.js`, 'text/javascript; charset=utf-8'],
   ]),
   ...['index', 'schema'].map(name => [
@@ -44,11 +44,12 @@ function reply(response, status, error) {
   response.end(JSON.stringify({ error }));
 }
 
-/** Development-only public read bridge, with explicitly opt-in auth. Never an arbitrary URL proxy. */
-export function createEgovDevServer({ backend, timeoutMs = 8000, auth = false, authOptions = {}, authTests = false } = {}) {
+/** Loopback development bridge for public board reads and explicitly enabled authenticated routes. */
+export function createEgovDevServer({ backend, timeoutMs = 8000, auth = false, editor = false, authOptions = {}, authTests = false } = {}) {
   const origin = backendOrigin(backend);
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120000) throw new RangeError('Invalid proxy timeout');
-  const authentication = auth ? createAuthHandler({ ...authOptions, backend: origin, timeoutMs }) : undefined;
+  const editing = Boolean(auth && editor && origin);
+  const authentication = auth ? createAuthHandler({ ...authOptions, backend: origin, timeoutMs, editor: editing }) : undefined;
   const server = createServer(async (request, response) => {
     response.setHeader('X-Content-Type-Options', 'nosniff');
     response.setHeader('Cache-Control', 'no-store');
@@ -119,7 +120,10 @@ export function createEgovDevServer({ backend, timeoutMs = 8000, auth = false, a
     try {
       const content = await readFile(resolve(root, route[0]));
       response.writeHead(200, { 'Content-Type': route[1] });
-      response.end(request.method === 'HEAD' ? undefined : content);
+      const body = editing && url.pathname === '/'
+        ? content.toString('utf8').replace('<main ', '<main data-article-editor="enabled" ')
+        : content;
+      response.end(request.method === 'HEAD' ? undefined : body);
     } catch { reply(response, 503, 'build_required'); }
   });
   server.requestTimeout = 15000;
@@ -129,9 +133,13 @@ export function createEgovDevServer({ backend, timeoutMs = 8000, auth = false, a
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT ?? 4174);
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new RangeError('PORT must be 1024..65535');
-  const server = createEgovDevServer({ backend: process.env.STEMPEED_EGOV_BACKEND, auth: process.env.STEMPEED_EGOV_AUTH === '1' });
+  const server = createEgovDevServer({
+    backend: process.env.STEMPEED_EGOV_BACKEND,
+    auth: process.env.STEMPEED_EGOV_AUTH === '1',
+    editor: process.env.STEMPEED_EGOV_EDITOR === '1',
+  });
   server.on('error', error => { console.error(error.message); process.exitCode = 1; });
-  server.listen(port, '127.0.0.1', () => console.log(`Stempeed eGovFrame read-only example: http://127.0.0.1:${port}`));
+  server.listen(port, '127.0.0.1', () => console.log(`Stempeed eGovFrame example: http://127.0.0.1:${port}`));
   process.once('SIGINT', () => server.close());
   process.once('SIGTERM', () => server.close());
 }

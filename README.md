@@ -13,6 +13,7 @@ TypeScript와 웹 표준으로 만드는 독립적인 오픈소스 엔터프라�
 - `@stempeed/data`: 스칼라 행, 원본 보존, 추가·수정·삭제 추적, 로컬 확정·취소, 구독, 선택적 열 스키마와 외부 입력 검증.
 - `@stempeed/core`: 리소스를 역순으로 한 번씩 해제하는 `Scope`.
 - `examples/workbench`: 가상 구성원 편집, 이름/부서 입력 검증, 초안 보존, 오류 설명, 키보드 취소/반영.
+- `examples/egovframe`: 공식 샘플 게시판 조회, 선택적 인증, Java 확장을 사용한 게시글 한 건의 조건부 저장.
 - strict TypeScript 빌드, API 타입 검사, Node 테스트, 의존성 정책 검사, Ubuntu/Windows CI.
 
 런타임 패키지의 외부 의존성은 없습니다. TypeScript는 개발 도구이며,
@@ -55,7 +56,10 @@ npm run dev
 로컬에 공식 샘플 backend를 기동한 뒤 `STEMPEED_EGOV_BACKEND=http://127.0.0.1:8080 npm run dev:egovframe`.
 `http://127.0.0.1:4174`에서 확인합니다. 정확한 pin·Java17/Maven 준비·Windows 환경변수·검증 방법은
 [연동 안내](integrations/egovframe/README.md)를 따릅니다.
-이는 전체 로그인·편집·저장(G1b), KRDS 준수나 Nexacro 호환 완료를 뜻하지 않습니다.
+
+선택적 편집 예제는 공식 소스의 고정 커밋에 Stempeed Java 확장을 더한 별도 JAR로 실행합니다.
+원래 작성자와 관리자는 제목·본문을 수정하고 저장 결과를 다시 조회할 수 있습니다. 저장 중 입력한 새 내용은 초안으로 보존합니다.
+실행에는 Java의 `stempeed.editor.enabled`, 개발 서버의 `STEMPEED_EGOV_AUTH`와 `STEMPEED_EGOV_EDITOR`를 켭니다. [편집 예제 실행 안내](integrations/egovframe/README.md#선택적-게시글-편집-실행)
 
 ## 방향과 범위
 
@@ -81,5 +85,5 @@ Nexacro, eGovFrame, Effect, Vercel 등과의 제휴·인증·공식 채택을 �
 
 ### G1b-auth · 선택적 로그인 실험
 `STEMPEED_EGOV_AUTH=1`로 개발 서버 인증 경계를 켜면 공식 예제 계정의 로그인·상태 확인·로그아웃을 실험한다.
-일반 조회는 계속 공개 GET이다. 로그인 성공이 전체 업무 권한/편집/저장 완료를 뜻하지 않는다.
-[인증 및 저장 선행 조건](docs/decisions/0006-egovframe-auth-and-write-boundary.md) · [검증](docs/verification/G1b-auth.md).
+일반 목록은 공개 GET으로 조회한다. 편집용 상세 조회와 PATCH는 Java 서버가 권한을 확인한다.
+[인증 및 조건부 저장 계약](docs/decisions/0006-egovframe-auth-and-write-boundary.md) · [인증 검증 기록](docs/verification/G1b-auth.md).

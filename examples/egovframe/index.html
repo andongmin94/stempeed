@@ -11,7 +11,7 @@
 <main data-state="idle">
   <p class="eyebrow">G1a / 공식 예제 백엔드 조회</p>
   <h1>화면의 다음 단계는, 실제 업무 연결.</h1>
-  <p class="intro">eGovFrame 공식 분리형 백엔드의 공개 게시판을 조회합니다.<br>이 예제는 읽기 전용입니다. 선택적 로그인 실험을 제공합니다. 편집·저장·넥사크로 전환·KRDS 준수 검증은 아직 완료되지 않았습니다.</p>
+  <p class="intro">기본 모드에서는 eGovFrame 공개 게시판을 읽기 전용으로 조회합니다.<br>게시물 편집을 활성화하면 로그인 후 제목과 본문을 저장할 수 있습니다.</p>
   <section id="authentication" aria-labelledby="auth-heading">
     <h2 id="auth-heading">G1b · 로그인 실험</h2>
     <p>격리된 공식 예제 서버의 테스트 계정만 사용하세요. 기관 계정·실제 개인정보를 입력하지 마세요.</p>
@@ -36,7 +36,7 @@
   </section>
   <section id="board-results" aria-labelledby="list-heading" aria-busy="false">
     <h2 id="list-heading">게시물 목록</h2><p id="result-summary"></p>
-    <div class="table-scroll"><table><caption class="sr-only">eGovFrame 공개 게시물 조회 결과</caption><thead><tr><th scope="col">번호</th><th scope="col">제목</th><th scope="col">작성자</th><th scope="col">등록일</th><th scope="col">조회수</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div class="table-scroll"><table><caption class="sr-only">eGovFrame 공개 게시물 조회 결과</caption><thead><tr><th scope="col">번호</th><th scope="col">제목</th><th scope="col">작성자</th><th scope="col">등록일</th><th scope="col">조회수</th><th scope="col" id="article-action-column" hidden>작업</th></tr></thead><tbody id="rows"></tbody></table></div>
     <nav aria-label="게시물 페이지">
       <form id="page-form">
         <button type="button" id="previous" disabled>이전</button><button type="button" id="next" disabled>다음</button>
@@ -44,6 +44,30 @@
         <button type="submit" id="page-jump" disabled>이동</button>
       </form>
     </nav>
+  </section>
+  <section id="article-editor" aria-labelledby="article-heading" aria-busy="false" hidden>
+    <h2 id="article-heading">게시물 편집</h2>
+    <p id="article-reference"></p>
+    <p id="article-status" role="status"></p>
+    <p id="article-draft"></p>
+    <form id="article-form" hidden>
+      <div><label for="article-title">제목</label><input id="article-title" required maxlength="100"></div>
+      <div><label for="article-body">본문</label><textarea id="article-body" rows="6" required maxlength="4000"></textarea></div>
+      <button id="article-save" type="submit" class="primary" disabled>서버에 저장</button>
+    </form>
+    <div class="article-actions">
+      <button id="article-refresh" type="button" disabled>서버 버전 확인</button>
+      <button id="article-discard" type="button" disabled>초안 버리기</button>
+    </div>
+    <div id="article-comparison" hidden>
+      <h3>서버의 게시물</h3>
+      <dl>
+        <dt>버전</dt><dd id="article-server-version"></dd>
+        <dt>제목</dt><dd id="article-server-title"></dd>
+        <dt>본문</dt><dd id="article-server-body"></dd>
+      </dl>
+      <button id="article-reconcile" type="button" disabled>서버 버전을 기준으로 초안 유지</button>
+    </div>
   </section>
   <footer>공식 채택·인증 제품이 아닌 독립 프로젝트의 연동 실험입니다. 모의 데이터를 실제 서버 응답 대신 표시하지 않습니다.</footer>
 </main>

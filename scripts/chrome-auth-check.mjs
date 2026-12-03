@@ -6,9 +6,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 export async function chromeAuthCheck(url) {
+  return chromeChecks(url, '/tests/auth-live.html', ['globalThis.stempeedAuthTest']);
+}
+
+// Only callers that start their own loopback example server supply these test expressions.
+export async function chromeChecks(url, pathname, expressions) {
   const target = new URL(url);
   if (target.protocol !== 'http:' || target.hostname !== '127.0.0.1' || !target.port || target.username || target.password ||
-      target.pathname !== '/tests/auth-live.html' || target.search || target.hash) throw new TypeError('Only the isolated loopback auth test is allowed');
+      !['/', '/tests/auth-live.html'].includes(pathname) || target.pathname !== pathname || target.search || target.hash) {
+    throw new TypeError('Only the isolated loopback example is allowed');
+  }
   const profile = await mkdtemp(join(tmpdir(), 'stempeed-auth-chrome-'));
   const browser = spawn(process.env.CHROME_BIN ?? 'google-chrome', [
     '--headless', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-background-networking',
@@ -72,20 +79,29 @@ export async function chromeAuthCheck(url) {
       socket.addEventListener('error', () => reject(new Error('Browser connection failed')), { once: true });
     });
     await command('Page.enable');
-    const loaded = new Promise((resolve, reject) => events.set('Page.loadEventFired', { resolve, reject }));
-    const [navigation] = await Promise.all([command('Page.navigate', { url: target.href }), loaded]);
-    if (navigation.errorText) throw new Error('Browser navigation failed');
-    const evaluated = await command('Runtime.evaluate', {
-      expression: 'globalThis.stempeedAuthTest', awaitPromise: true, returnByValue: true,
-      allowUnsafeEvalBlockedByCSP: false,
-    });
-    if (evaluated.exceptionDetails) throw new Error('Browser test promise failed');
-    const value = evaluated.result?.value;
-    if (!value || typeof value.pass !== 'boolean' || !Number.isSafeInteger(value.checks) ||
-        typeof value.stage !== 'string' || !/^[a-z_]{1,40}$/.test(value.stage)) throw new Error('Browser returned no test result');
+    let checks = 0;
+    let stage;
+    let pass = false;
+    for (const [index, expression] of expressions.entries()) {
+      const loaded = new Promise((resolve, reject) => events.set('Page.loadEventFired', { resolve, reject }));
+      const navigation = index === 0 ? command('Page.navigate', { url: target.href }) : command('Page.reload');
+      const [result] = await Promise.all([navigation, loaded]);
+      if (result.errorText) throw new Error('Browser navigation failed');
+      const evaluated = await command('Runtime.evaluate', {
+        expression, awaitPromise: true, returnByValue: true, allowUnsafeEvalBlockedByCSP: false,
+      });
+      if (evaluated.exceptionDetails) throw new Error('Browser test promise failed');
+      const value = evaluated.result?.value;
+      if (!value || typeof value.pass !== 'boolean' || !Number.isSafeInteger(value.checks) ||
+          typeof value.stage !== 'string' || !/^[a-z_]{1,40}$/.test(value.stage)) throw new Error('Browser returned no test result');
+      checks += value.checks;
+      stage = value.stage;
+      pass = value.pass;
+      if (!pass) break;
+    }
     const version = await command('Browser.getVersion');
     // Return only test-owned labels/counts, never DOM, credentials or identity data.
-    return { pass: value.pass, checks: value.checks, stage: value.stage, version: version.product };
+    return { pass, checks, stage, version: version.product };
   };
   try {
     return await Promise.race([

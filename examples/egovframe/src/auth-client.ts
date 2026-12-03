@@ -48,6 +48,10 @@ export class AuthClient {
   get state(): AuthState { return this.#state; }
   get busy(): boolean { return this.#controller !== undefined; }
   get canLogin(): boolean { return this.#csrf !== undefined && !this.busy && !this.#disposed; }
+  get editorSession(): { readonly userId: string; readonly csrf: string } | undefined {
+    if (this.#state.status !== 'authenticated' || !this.#state.user || !this.#csrf) return undefined;
+    return { userId: this.#state.user.id, csrf: this.#csrf };
+  }
   refresh(): Promise<void> { return this.#run('session'); }
   login(id: string, password: string): Promise<void> { return this.#run('login', { id, password }); }
   logout(): Promise<void> {

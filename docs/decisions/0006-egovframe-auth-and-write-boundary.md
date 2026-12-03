@@ -1,7 +1,7 @@
 # ADR-0006: G1b 인증 실험과 안전한 저장의 선행 조건
 
 상태: 예제/개발 서버 내부 구현. 공개 런타임 API 채택이나 운영 보안 승인이 아니다.
-기존 PR #9에서 계속하며 ADR-0003의 검토 상태는 바꾸지 않는다.
+인증 실험은 PR #9에서 시작했고 `main`에서 게시글 편집을 추가했다. ADR-0003의 설계 상태는 제안 단계다.
 
 ## 확인한 upstream 계약
 
@@ -37,14 +37,18 @@ BbsManageDetailItemResponseDTO에는 ntceBgnde/ntceEndde/ntcrId가 없다.
 또한 UPDATE의 WHERE는 게시판/게시물 ID이며 버전 조건이 없다. 프론트에서 먼저 GET 후 비교해도
 그 GET과 PUT 사이 다른 사용자의 수정까지 원자적으로 보호하지 못한다.
 
-다음 저장 단위는 별도 Java 연동 예제에서 **제목/본문만 변경하는 조건부 PATCH 계약**을 제안한다.
-서버 권한 검사, 원자적인 버전/원본 비교, 409/412, 변경하지 않은 열 보존, 재조회까지 실제 HSQL로 검증해야 한다.
-이는 기존 서버 무수정 호환과 다르므로 upstream 소스를 몰래 바꾸거나 일반 호환성으로 포장하지 않는다.
-클라이언트는 요청 스냅샷·revision·부분 승인 계약으로 저장 중 새 편집을 보존해야 한다.
-지금은 쓰기 경로를 열지 않았으며 acceptChanges를 서버 저장 성공처럼 호출하지 않는다.
+이 제약 때문에 편집 예제는 별도 Java 확장에 제목·본문만 갱신하는 조건부 PATCH를 구현한다.
 
 ## 참고
 
 정확한 파일/해시는 integrations/egovframe/upstream.json. Java 코드를 복사하지 않았다.
 CSRF 설계 검토: https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html
 검사 결과는 ../verification/G1b-auth.md. 인증 성공은 보호 업무 API/저장/운영 보안 검증과 별개다.
+
+## 구현한 게시글 편집 계약
+
+- 브라우저는 `/api/egov/auth/articles/{boardId}/{articleId}`, Java 확장은 `/stempeed/articles/{boardId}/{articleId}`에서 GET/PATCH를 제공한다. Java의 `stempeed.editor.enabled`와 개발 서버의 인증·편집 옵션을 켜야 한다. 브라우저의 세션 쿠키는 예제 서버에서 처리하고, Java에는 세션에 보관한 JWT를 전달한다.
+- Java는 인증된 사용자의 고유 ID와 최초 작성자 ID(`FRST_REGISTER_ID`)가 일치하거나 `ROLE_ADMIN` 권한이 있을 때 사용 중인 게시글의 편집용 상세 조회와 저장을 허용한다. 미인증은 401, 권한 부족은 403, 없는 게시글은 404다.
+- GET과 성공한 PATCH는 `{boardId, articleId, title, body, version}`과 강한 ETag를 반환한다. `version`은 0부터 시작하는 10진 문자열이다. PATCH에는 JSON `{title, body}`와 큰따옴표로 감싼 버전의 `If-Match`가 필요하다. 제목은 100, 본문은 4,000 UTF-16 코드 단위까지이며 각각 공백 이외의 문자를 포함해야 한다. 버전 조건 누락은 428, 버전 불일치는 412다.
+- 단일 SQL UPDATE가 사용 여부·권한·버전을 함께 검사하고 제목과 본문만 갱신한다. HSQL 트리거는 제목 또는 본문 UPDATE에 맞춰 `STEMPEED_VERSION`을 증가시킨다. 기존 PUT의 변경도 다음 PATCH에서 감지되지만, 기존 PUT 자체에는 버전 조건이 없어 뒤늦게 도착하면 최신 값을 덮어쓸 수 있다.
+- 화면은 제출한 제목·본문과 새 버전이 확인된 응답을 기준으로 반영하고 저장 중 추가된 입력은 유지한다. 412 또는 전달 결과가 불확실한 경우 재전송을 보류한다. GET으로 서버 값을 비교하고 기준이 달라졌으면 사용자가 초안을 검토한다. [실행 안내](../../integrations/egovframe/README.md#선택적-게시글-편집-실행)

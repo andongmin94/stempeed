@@ -18,17 +18,15 @@ AGENTS → CONSTITUTION → PRODUCT → ROADMAP → ARCHITECTURE/API → PROGRES
 upstream pin은 `integrations/egovframe/upstream.json`, 실행은 해당 README, 증거는 `verification/G1a-egovframe.md`.
 S1 스키마 공개 API의 설계 상태는 ADR-0003의 제안 단계다.
 
-## 바로 할 일
-1. `main`의 해당 커밋에서 CI와 empty/seeded 공식 Java/Chrome 인증 결과를 확인한다. 이전 인증 검증은 `verification/G1b-auth.md`에 있다.
-2. 로그인은 opt-in 개발 경계(STEMPEED_EGOV_AUTH=1)다. 정상 실행은 기관 계정이 아닌 격리된 예제 계정만 사용한다.
-3. 다음은 **안전한 한 건 저장 계약**이다. ADR-0006의 upstream PUT 손실 위험을 먼저 읽는다.
-   현재 상세 DTO는 게시기간/작성자 ID 일부를 반환하지 않지만 UPDATE는 그 열도 덮어쓴다.
-   버전 조건도 없어 단순 GET/PUT로 동시 저장을 보호할 수 없다. 임의 기본값을 넣어 통과시키지 않는다.
-   제목/본문 한정 조건부 PATCH를 별도 Java 연동 예제로 설계하고 서버 권한/조건부 UPDATE를 검증한다.
-   이 변경을 기존 백엔드 무수정 지원으로 주장하지 않는다. 기존 upstream은 그대로 유지한다.
-4. 서버 계약이 정해지면 요청 스냅샷/부분 승인으로 새 편집을 보존하는 클라이언트를 붙인다.
-   무조건 acceptChanges 호출 금지. 원본/새편집/서버 반영 실패 및 불확실한 응답을 분리한다.
-5. Windows 실물 한글 IME/스크린리더는 여전히 별개 검증이다.
+## 게시글 편집과 다음 작업
+
+한 건 저장의 실행 방법은 [eGovFrame 연동 안내](../integrations/egovframe/README.md#선택적-게시글-편집-실행), 권한·버전 계약은 ADR-0006을 따른다.
+별도 JAR에서 원작성자나 관리자가 제목과 본문을 수정할 수 있다. 원본 Java 샘플에는 편집 API가 없다.
+Windows에서 실제 HSQL과 Chrome으로 로그인 → 제목 검색 → 편집 → 저장 → 새로고침 → 재조회, 충돌 시 초안 비교, 다른 계정의 거부를 확인했다.
+실행 명령과 환경은 [현재 상태](PROGRESS.md)에 있다. GitHub Actions에서 현재 커밋의 CI와 eGovFrame `empty`, `seeded`, `editor` 작업을 확인한다.
+
+다음 단위는 미저장 초안이 있는 채로 화면을 떠나는 동작이다. 현재 다른 게시물 선택은 막지만 새로고침·탭 닫기에는 브라우저의 이탈 확인이 연결되어 있지 않다.
+미저장일 때만 이탈을 확인하고 저장·초안 폐기 후에는 정상 이동하는지 검증한다. Windows 실물 한글 IME와 스크린리더는 별도 실기기 확인이 남았다.
 
 ## 제품 방향을 잃지 말 것
 G2는 특정 Nexacro 환경의 혼용/인증/해제/원복, G3는 재사용 가능한 Grid/Form과 KRDS/고밀도 테마다.
@@ -36,7 +34,7 @@ G2는 특정 Nexacro 환경의 혼용/인증/해제/원복, G3는 재사용 가�
 전체 변환기·독립 Studio·100개 컴포넌트부터 착수하지 않는다. IntelliJ 우선의 IDE 확장은 공통 규격 안정화 뒤다.
 
 ## 함정
-- 공개 GET 경로는 계속 익명이다. 별도 auth 경계만 서버 메모리의 upstream 쿠키를 사용한다. 브라우저 JWT 직접 보관/일반 헤더 중계로 확장하지 않는다.
+- 공개 목록 GET은 익명이다. 인증·편집 프록시는 서버 메모리의 upstream 쿠키를 사용한다.
 - `acceptChanges`는 서버 저장이 아니다. 저장 응답 이후 무조건 호출하면 저장 중 새 편집을 잃는다.
 - DatasetNotificationError는 변경 완료, 검증 오류는 미변경이다. 자동 재시도하지 않는다.
 - fixture 테스트, 실제 HTTP, 실제 Java 서버, 실제 URL 브라우저, 물리 IME를 구별한다.

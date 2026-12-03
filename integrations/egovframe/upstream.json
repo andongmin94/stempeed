@@ -39,5 +39,11 @@
     "POST /auth/login-jwt",
     "GET /auth/me"
   ],
-  "writeStatus": "blocked pending preservation and atomic concurrency contract; see ADR-0006"
+  "writeStatus": "The pinned upstream PUT is unconditional. The opt-in Stempeed extension provides a separate conditional PATCH.",
+  "editorExtension": {
+    "source": "editor/",
+    "migration": "editor/migration.sql",
+    "endpoints": ["GET /stempeed/articles/{boardId}/{articleId}", "PATCH /stempeed/articles/{boardId}/{articleId}"],
+    "writeContract": "Opt-in Stempeed Java extension. Author or administrator, strong If-Match, title and body only. See ADR-0006."
+  }
 }

@@ -8,9 +8,15 @@ import { resolve } from 'node:path';
 import { createEgovDevServer, backendOrigin } from './serve-egovframe.mjs';
 import { authSmoke } from './smoke-egov-auth.mjs';
 import { chromeDump } from './chrome-check.mjs';
+import { chromeChecks } from './chrome-auth-check.mjs';
+import { exerciseArticleForm } from '../tests/browser/editor-live.mjs';
 import { BoardClient } from '../examples/egovframe/dist/board-client.js';
 const pin = JSON.parse(await readFile(new URL('../integrations/egovframe/upstream.json', import.meta.url), 'utf8'));
 const datasetMode = process.env.STEMPEED_EGOV_DATASET;
+const editor = process.env.STEMPEED_EGOV_EDITOR === '1';
+if (editor && (datasetMode !== 'seeded' || process.env.STEMPEED_BROWSER_CHECK !== '1')) {
+  throw new Error('The editor smoke requires a fresh seeded HSQL example and Chrome');
+}
 if (datasetMode !== 'empty' && datasetMode !== 'seeded') throw new Error('Explicit STEMPEED_EGOV_DATASET=empty|seeded is required');
 const backend = backendOrigin(process.env.STEMPEED_EGOV_BACKEND);
 if (!backend || !process.env.STEMPEED_EGOV_SOURCE) throw new Error('Explicit backend origin and pinned source checkout are required');
@@ -29,7 +35,7 @@ for (let attempt = 0; attempt < 90; attempt++) {
   await new Promise(resolve => setTimeout(resolve, 1000));
 }
 assert.equal(ready, true, 'Pinned backend health did not report UP');
-const server = createEgovDevServer({ backend, auth: true, authTests: true });
+const server = createEgovDevServer({ backend, auth: true, authTests: true, editor });
 await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
 const origin = `http://127.0.0.1:${server.address().port}`;
 const client = new BoardClient((url, init) => fetch(new URL(url, origin), init));
@@ -68,14 +74,22 @@ try {
     browser = rendered.version;
   }
   const authentication = await authSmoke(origin, process.env.STEMPEED_BROWSER_CHECK === '1');
+  let articleEditing;
+  if (editor) {
+    const run = await chromeChecks(origin, '/', [false, true].map(reloaded => `(${exerciseArticleForm})(${reloaded})`));
+    assert.ok(run.pass, `Article browser workflow stopped at ${run.stage}`);
+    articleEditing = { persistedAfterReload: true, editsDuringSavePreserved: true,
+      staleSaveRejected: true, otherAccountDenied: true, browser: run.version, browserChecks: run.checks };
+  }
   const report = {
     authentication,
+    articleEditing,
     sourceCommit: pin.commit, backendVersion: pin.version, node: process.version,
     datasetMode, initialRowCount: count, publicList: 'pass',
     titleSearch: datasetMode === 'seeded' ? 'pass' : 'not applicable to empty database',
     emptySearch: 'pass', secondPage: 'pass',
     backendInputRejection: 'pass', browser,
-    notCovered: ['protected business writes', 'production auth', 'real IME', 'Nexacro', 'KRDS conformance', 'production security'],
+    notCovered: [...(editor ? [] : ['protected business writes']), 'production auth', 'real IME', 'Nexacro', 'KRDS conformance', 'production security'],
   };
   await writeFile(resolve('egovframe-live-report.json'), JSON.stringify(report, null, 2) + '\n');
   console.log(JSON.stringify(report, null, 2));

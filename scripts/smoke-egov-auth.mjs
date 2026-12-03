@@ -40,6 +40,6 @@ export async function authSmoke(origin, browserCheck) {
       browser = result.version; browserChecks = result.checks;
     }
     return { login: 'pass', rejectedLogin: 'pass', sessionRefresh: 'pass', roleProjection: 'pass', logout: 'pass',
-      cookieRotation: 'pass', browser, browserChecks, writes: 'not implemented' };
+      cookieRotation: 'pass', browser, browserChecks };
   } finally { client.dispose(); cookie = undefined; }
 }

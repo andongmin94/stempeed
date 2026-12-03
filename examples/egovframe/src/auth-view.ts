@@ -3,7 +3,7 @@ import { Scope } from '../../../packages/core/dist/index.js';
 import { AuthClient, AuthError } from './auth-client.js';
 
 /** Example login panel; does not gate business authorization on client-side roles. */
-export function mountAuth(root: HTMLElement, client = new AuthClient()): { dispose: () => void } {
+export function mountAuth(root: HTMLElement, client = new AuthClient(), onRender?: () => void): { dispose: () => void } {
   const scope = new Scope(); scope.add(() => client.dispose());
   function get<T extends HTMLElement>(selector: string): T {
     const element = root.querySelector<T>(selector);
@@ -24,6 +24,7 @@ export function mountAuth(root: HTMLElement, client = new AuthClient()): { dispo
     login.disabled = !client.canLogin;
     refresh.disabled = client.busy;
     logout.disabled = client.state.status !== 'authenticated';
+    onRender?.();
   }
   async function run(action: () => Promise<void>): Promise<void> {
     const own = ++operation;

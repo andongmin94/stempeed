@@ -35,3 +35,10 @@ CI에서 upstream을 별도 checkout/실행하며 배포용 Stempeed runtime으�
 추가 확인: 공식 React `src/utils/passwordHash.js` Git blob cd6267a0f06e8f5955cd19ec58d128fb45e5107c.
 Java/React 구현 코드를 이식하지 않았고 사용자 데이터/실제 응답을 fixture로 사용하지 않았다.
 테스트의 admin/user 비밀번호는 고정 공식 README에 공개된 localhost 예제 자격증명이다. 기관 비밀값이 아니다.
+
+## 게시글 편집용 Java 확장
+
+`integrations/egovframe/editor`의 컨트롤러, SQL, HSQL 테스트는 Stempeed에서 작성했다.
+앞서 명시한 공식 커밋의 Spring 인증 주체(`LoginVO`)와 `LETTNBBS` 열 정의를 참조한다.
+`prepare.mjs`는 별도 빌드 디렉터리에 해당 커밋을 체크아웃한 내용과 원본 라이선스 파일을 풀고 확장 소스를 추가한다.
+공식 샘플의 게시글 수정 SQL과 Stempeed 확장 API의 적용 범위는 [ADR-0006](decisions/0006-egovframe-auth-and-write-boundary.md)에 기록했다.

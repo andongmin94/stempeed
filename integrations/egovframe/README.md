@@ -1,6 +1,6 @@
-# eGovFrame 첫 연동 · 공개 게시판 조회
+# eGovFrame 게시판 조회·인증·편집 예제
 
-**범위: G1a 읽기 전용 업무 예제 + 선택적 G1b-auth 인증 실험. 전체 eGovFrame 호환 제품/공식 프론트엔드가 아니다.**
+**G1a는 공식 백엔드의 공개 게시판을 조회한다. G1b는 예제 계정으로 로그인하고 선택적 Java 확장에서 게시글 한 건의 제목·본문을 편집한다.**
 대상은 `eGovFramework/egovframe-template-simple-backend`의
 `8194e04822d439e204f0a21f2d2840c7ec0ec807` (pom 기준 5.1.0, Java 17)이다.
 다른 버전·기관 커스텀 서버·Nexacro transaction 호환은 검증하지 않았다.
@@ -36,7 +36,7 @@
 
 ## 실행 — 외부/기관 서버가 아닌 폐기 가능한 공식 샘플만
 
-1. 이 기능 브랜치에서 Node 22로 `npm ci --ignore-scripts && npm run check`를 실행한다.
+1. Stempeed 루트에서 Node 22로 `npm ci --ignore-scripts && npm run check`를 실행한다.
 2. Java 17, Maven을 준비하고 별도 터미널에서 다음 공식 샘플을 기동한다. 예시는 Bash다.
 
 ```sh
@@ -63,7 +63,7 @@ PowerShell에서는 `$env:STEMPEED_EGOV_BACKEND='http://127.0.0.1:8080'` 설정 
 ## 재현 검사
 
 - `npm run check`: 타입/정책, 합성 계약/경쟁/실패, Node HTTP 프록시 검사. 실제 Java 서버를 띄우지 않는다.
-- `node scripts/smoke-browser.mjs`: 설치된 Chrome에서 기존 Workbench 27개 DOM 검사를 실제 URL/CSP로 실행.
+- `node scripts/smoke-browser.mjs`: 설치된 Chrome에서 Workbench DOM 검사를 실제 URL/CSP로 실행.
 - `STEMPEED_EGOV_DATASET=empty STEMPEED_EGOV_SOURCE=.upstream-egovframe STEMPEED_EGOV_BACKEND=http://127.0.0.1:8080 npm run test:egovframe:live`:
   수정하지 않은 공식 초기 DB의 빈 목록/빈 검색/2페이지/입력 오류 검사. 게시글 존재를 가정하지 않는다.
 - 마지막 명령에 `STEMPEED_BROWSER_CHECK=1`을 설정하면 설치된 Chrome으로 실제 서버 목록 로딩과 인증 폼 흐름을 검사.
@@ -72,15 +72,6 @@ PowerShell에서는 `$env:STEMPEED_EGOV_BACKEND='http://127.0.0.1:8080'` 설정 
 
 Chrome 검사는 CI의 허용된 브라우저 환경에서 실행한다. 관리 정책으로 탐색이 차단된 환경에서
 플래그·주소 변경으로 정책을 우회하지 않는다. 실제 URL DOM 검사도 물리 한글 IME나 스크린리더 검증은 아니다.
-
-## 다음 단계와 하지 않은 것
-
-G1b-auth는 아래의 opt-in 인증 실험까지 구현했다. 다음은 ADR-0006의 저장 선행 조건을 충족하는 한 건 편집·저장·재조회다.
-조회 예제의 credentials=omit·인증 헤더 미중계를 그대로 인증 연동에 사용하면 안 된다.
-`acceptChanges()`를 비동기 저장 성공 시 무조건 호출해서 저장 중 추가 편집을 지우지 않는다.
-쓰기 요청 재시도, idempotency, revision/부분 승인·충돌 처리는 별도 ADR/테스트로 먼저 확정한다.
-기관 실데이터·자격 증명·내부 URL은 소스/fixture/로그에 넣지 않는다.
-
 
 ## 합성 DB 데이터가 있는 실서버 시나리오
 
@@ -109,4 +100,39 @@ seeded 검사는 전체 12건/첫 페이지 10건/특정 제목 1건/두 번째 
 상태 확인 → 로그인 → 서버 /auth/me → 로그아웃을 제공한다. 기관/실사용 계정 입력 금지.
 JWT는 개발 서버 메모리만 사용한다. 브라우저 세션 쿠키는 HTTP loopback 전용이므로 Secure가 없으며 운영 사용 불가다.
 로그아웃은 vault의 자격증명을 삭제한다. upstream JWT 자체의 서버측 폐기를 보장하지 않는다.
-상세 계약/저장 제약: docs/decisions/0006-egovframe-auth-and-write-boundary.md.
+인증 및 저장 계약은 [ADR-0006](../../docs/decisions/0006-egovframe-auth-and-write-boundary.md)에 있다.
+
+## 선택적 게시글 편집 실행
+
+Java 17, Maven, Node.js 22, Git, tar, OpenSSL이 필요하다. Stempeed 루트에서 Bash로 실행한다.
+공식 소스와 확장 빌드 디렉터리를 각각 새로 만들고, 별도 JAR와 폐기 가능한 내장 HSQL에 마이그레이션과 합성 게시글 12건을 적용한다.
+
+```bash
+set -euo pipefail
+repo_dir="$(pwd -P)"
+scratch_dir="$(mktemp -d)"
+git clone https://github.com/eGovFramework/egovframe-template-simple-backend.git "$scratch_dir/upstream"
+git -C "$scratch_dir/upstream" checkout --detach 8194e04822d439e204f0a21f2d2840c7ec0ec807
+node integrations/egovframe/editor/prepare.mjs "$scratch_dir/upstream" "$scratch_dir/server"
+cd "$scratch_dir/server"
+mvn -B -ntp -Dtest=StempeedArticleEditorTest package
+export EGOV_JWT_SECRET="$(openssl rand -hex 32)"
+export EGOV_CRYPTO_KEY="$(openssl rand -hex 16)"
+java -jar target/egovframe-boot-simple-backend-5.1.0.jar \
+  --server.address=127.0.0.1 --server.port=8080 --stempeed.editor.enabled=true \
+  --Globals.DbType=hsql --spring.sql.init.mode=always --spring.sql.init.encoding=UTF-8 \
+  "--spring.sql.init.data-locations=file:$repo_dir/integrations/egovframe/editor/migration.sql,file:$repo_dir/tests/fixtures/egovframe-seed.sql"
+```
+
+두 번째 터미널에서 Stempeed 루트로 이동해 다음을 실행한다.
+
+```bash
+npm ci --ignore-scripts
+STEMPEED_EGOV_BACKEND=http://127.0.0.1:8080 \
+  STEMPEED_EGOV_AUTH=1 STEMPEED_EGOV_EDITOR=1 npm run dev:egovframe
+```
+
+`http://127.0.0.1:4174`에서 격리된 공식 샘플 관리자 계정으로 로그인하고, 게시글을 열어 제목이나 본문을 수정한다.
+저장 후 서버 버전을 확인하면 현재 제목·본문·버전을 다시 조회한다. Java 서버는 최초 작성자와 관리자에게만 편집용 상세 조회와 저장을 허용한다.
+`If-Match`가 오래되면 412를 반환한다. 충돌이나 응답 유실 뒤에는 서버 값을 다시 읽고 초안을 비교한다.
+같은 DB에 기존 클라이언트가 무조건 PUT을 보내면 이후 편집을 덮어쓸 수 있다. 실행 환경과 검증 범위는 [현재 상태](../../docs/PROGRESS.md)에서 확인한다.
