@@ -26,7 +26,8 @@ Windows에서 실제 HSQL과 Chrome으로 로그인 → 제목 검색 → 편집
 실행 명령과 환경은 [현재 상태](PROGRESS.md)에 있다. GitHub Actions에서 현재 커밋의 CI와 eGovFrame `empty`, `seeded`, `editor` 작업을 확인한다.
 
 새로고침·탭 닫기에서 미저장 입력을 보호한다. Windows Chrome에서 기본 대화상자의 두 선택과 저장·폐기 후의 정상 이동을 검증했다.
-다음 단위는 Nexacro 24의 빈 합성 폼에서 로컬 게시판을 열고 닫은 뒤 기존 폼을 다시 조작하는 것이다. Windows 실물 한글 IME와 스크린리더는 별도 실기기 확인이 남았다.
+Nexacro 24 Desktop WRE에서는 합성 폼 → 새 탭의 게시판 → 기존 폼으로 돌아오는 흐름을 검증했다. 공식 SDK, 로컬 게시판 포트와 재현 명령은 [호스트 실행 안내](../integrations/nexacro24/README.md)에 있다.
+다음 단위는 같은 WRE의 `WebBrowser` 컨트롤 안에서 읽기 전용 게시판을 열고 닫는 것이다. 기존 개발 서버의 `frame-ancestors` 정책과 호스트 입력·포커스 복귀를 함께 검증한다. 호스트 로그인 연동, Windows 실물 한글 IME와 스크린리더 확인도 남았다.
 
 ## 제품 방향을 잃지 말 것
 G2는 특정 Nexacro 환경의 혼용/인증/해제/원복, G3는 재사용 가능한 Grid/Form과 KRDS/고밀도 테마다.

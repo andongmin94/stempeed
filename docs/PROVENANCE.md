@@ -7,7 +7,7 @@
 |---|---|
 | Effect UI | 아키텍처 연구 후보. 의존·포크·이식 없음 |
 | Vercel UI SDK | UI 동작·접근성 연구 후보. 의존·포크·이식 없음 |
-| Nexacro | 공개 규격과 허가된 환경의 동작을 통해 호환성 연구 예정. 상용 소스 금지 |
+| Nexacro | 직접 작성한 합성 폼·프로젝트 설정·스타일을 로컬 Studio/SDK 24.0.0.600으로 생성·검증. SDK와 생성물은 로컬에 둔다. [사용한 공개 규격과 도구](../integrations/nexacro24/README.md) |
 | TypeScript 5.8.3 | 개발 전용 컴파일러 및 정책 검사 AST 파서. npm 잠금 파일로 고정 |
 | Apache-2.0 전문 | 표준 라이선스 문서. `LICENSE`에 수록 |
 

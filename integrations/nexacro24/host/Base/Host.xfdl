@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FDL version="2.1">
+  <Form id="BoardHost" width="680" height="240" titletext="Nexacro 업무 화면">
+    <Layouts>
+      <Layout width="680" height="240">
+        <Static id="NoteLabel" left="24" top="24" width="400" height="28" text="원래 화면에 남겨 둘 메모"/>
+        <Edit id="HostNote" taborder="0" left="24" top="56" width="400" height="36" accessibilitylabel="원래 화면에 남겨 둘 메모"/>
+        <Button id="OpenStempeed" taborder="1" left="24" top="112" width="240" height="40" text="Stempeed 게시판 열기 (새 탭)" onclick="openBoard"/>
+      </Layout>
+    </Layouts>
+    <Script type="xscript5.1"><![CDATA[
+this.openBoard = function() {
+    var port = Number(nexacro.getApplication().BoardPort);
+    if (port % 1 !== 0 || port < 1024 || port > 65535) {
+        this.alert("게시판 포트 설정을 확인하세요.");
+        return;
+    }
+    system.execDefaultBrowser("http://127.0.0.1:" + port + "/");
+};
+    ]]></Script>
+  </Form>
+</FDL>

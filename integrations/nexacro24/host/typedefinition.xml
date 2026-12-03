@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TypeDefinition version="3.0">
+  <Modules><Module url="CompBase.json"/><Module url="ComComp.json"/></Modules>
+  <Components>
+    <Component type="JavaScript" id="Static" classname="nexacro.Static"/>
+    <Component type="JavaScript" id="Button" classname="nexacro.Button"/>
+    <Component type="JavaScript" id="Edit" classname="nexacro.Edit"/>
+  </Components>
+  <Services>
+    <Service prefixid="Base" type="form" cachelevel="none" url="./Base/"/>
+    <Service prefixid="theme" type="resource" url="./_resource_/_theme_/"/>
+  </Services>
+  <Protocols/><Update/>
+</TypeDefinition>

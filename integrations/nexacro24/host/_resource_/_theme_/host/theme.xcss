@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<XCSS version="1.0"><![CDATA[
+.MainFrame, .Form {
+    background: #ffffff;
+}
+.Static {
+    color: #202936;
+}
+.Edit {
+    background: #edf1f6;
+    color: #202936;
+}
+.Button {
+    background: #1e4680;
+    color: #ffffff;
+    -nexa-text-align: center;
+}
+.Button[status=focused] {
+    background: #803c06;
+}
+.Edit[status=focused] {
+    background: #fff0cf;
+}
+]]></XCSS>
