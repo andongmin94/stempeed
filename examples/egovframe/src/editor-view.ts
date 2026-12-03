@@ -98,12 +98,19 @@ export function mountEditor(root: HTMLElement, client: ArticleEditor, onUnauthor
   async function run(state: 'opening' | 'refreshing' | 'saving', message: string,
     action: () => Promise<EditorOutcome>): Promise<EditorOutcome> {
     if (client.busy) return 'busy';
+    const document = root.ownerDocument;
+    const submittedFromButton = state === 'saving' && document.activeElement === save;
     root.dataset['editorState'] = state;
     status.textContent = message;
     const pending = action();
     render();
     const outcome = await pending;
-    if (!scope.disposed && outcome !== 'disposed') report(outcome);
+    if (!scope.disposed && outcome !== 'disposed') {
+      report(outcome);
+      // Disabling the focused submit button can leave keyboard focus on the document body.
+      if (submittedFromButton && outcome === 'saved' && document.hasFocus() && !document.hidden && !status.closest('[hidden]') &&
+          !composing() && (document.activeElement === document.body || document.activeElement === save)) status.focus();
+    }
     return outcome;
   }
   function edit(key: 'title' | 'body', value: string): void {

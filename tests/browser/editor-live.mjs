@@ -126,6 +126,7 @@ export async function exerciseArticleForm(reloaded) {
       input('#article-title', savedTitle);
       expectLeaveGuard('edited_title_blocks_leave', true);
       await wait(() => !find('#article-save').disabled);
+      find('#article-save').focus();
       find('#article-save').click();
       input('#article-title', seededTitle);
       stage = 'pending_without_local_delta';
@@ -134,10 +135,14 @@ export async function exerciseArticleForm(reloaded) {
       input('#article-title', savedTitle);
       stage = 'clean_save';
       await wait(() => find('#article-editor').dataset.editorState === 'saved' && find('#article-save').disabled);
+      stage = 'save_confirmation_focus';
+      if (document.activeElement !== find('#article-status')) throw new Error(stage);
+      checks++;
       expectLeaveGuard('successful_clean_save_allows_leave', false);
 
       input('#article-body', savedBody);
       await wait(() => !find('#article-save').disabled);
+      find('#article-save').focus();
       find('#article-save').click();
       input('#article-body', laterBody);
       expectLeaveGuard('edit_during_save_blocks_leave', true);
