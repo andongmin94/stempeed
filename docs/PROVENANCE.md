@@ -42,3 +42,5 @@ Java/React 구현 코드를 이식하지 않았고 사용자 데이터/실제 �
 앞서 명시한 공식 커밋의 Spring 인증 주체(`LoginVO`)와 `LETTNBBS` 열 정의를 참조한다.
 `prepare.mjs`는 별도 빌드 디렉터리에 해당 커밋을 체크아웃한 내용과 원본 라이선스 파일을 풀고 확장 소스를 추가한다.
 공식 샘플의 게시글 수정 SQL과 Stempeed 확장 API의 적용 범위는 [ADR-0006](decisions/0006-egovframe-auth-and-write-boundary.md)에 기록했다.
+
+파일 HSQL 선택 빌드에서는 같은 Apache-2.0 프로젝트의 `EgovConfigAppDatasource.java`(Git blob `e04aff43ffc5fae9db60bd8c5e4894933bfe56b6`)를 생성 디렉터리에서 수정한다. 준비 도구가 수정 표시를 붙이고 upstream의 라이선스와 고지를 보존한다. 기본 메모리 빌드는 해당 파일을 원본 그대로 사용한다. [고정 파일](https://github.com/eGovFramework/egovframe-template-simple-backend/blob/8194e04822d439e204f0a21f2d2840c7ec0ec807/src/main/java/egovframework/com/config/EgovConfigAppDatasource.java)

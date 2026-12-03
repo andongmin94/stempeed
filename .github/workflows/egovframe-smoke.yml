@@ -49,9 +49,9 @@ jobs:
         if: matrix.dataset == 'editor'
         shell: bash
         run: |
-          node integrations/egovframe/editor/prepare.mjs .upstream-egovframe "$RUNNER_TEMP/stempeed-editor"
+          node integrations/egovframe/editor/prepare.mjs .upstream-egovframe "$RUNNER_TEMP/stempeed-editor" --file-hsql
           cd "$RUNNER_TEMP/stempeed-editor"
-          mvn -B -ntp -Dtest=StempeedArticleEditorTest,StempeedAssignmentsTest package
+          mvn -B -ntp -Dtest=StempeedArticleEditorTest,StempeedAssignmentsTest,StempeedFileHsqlConfigTest package
       - name: Actual backend and browser workflow
         shell: bash
         env:
