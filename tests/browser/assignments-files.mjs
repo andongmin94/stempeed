@@ -27,6 +27,17 @@ export async function exerciseAssignmentFiles() {
     return (await response.json()).rows;
   }
 
+  async function revokeSession() {
+    const headers = { 'X-Stempeed-Request': '1' };
+    const session = await fetch('/api/egov/auth/session', { headers });
+    expect(session.ok);
+    headers['X-Stempeed-CSRF'] = (await session.json()).csrf;
+    const result = await fetch('/api/egov/auth/logout', { method: 'POST', headers });
+    expect(result.ok);
+    await result.body?.cancel();
+  }
+
+  const fetchScope = window.fetch;
   const createUrl = URL.createObjectURL;
   const clickLink = HTMLAnchorElement.prototype.click;
   const print = window.print;
@@ -54,20 +65,25 @@ export async function exerciseAssignmentFiles() {
     expect(!cell(1, 'taskName') && cell(2, 'taskName'));
     let download;
     let blob;
+    let workbooks = 0;
+    let downloads = 0;
+    let prints = 0;
     URL.createObjectURL = function (file) {
-      if (file.type.endsWith('spreadsheetml.sheet')) blob = file;
+      if (file.type.endsWith('spreadsheetml.sheet')) { blob = file; workbooks++; }
       return createUrl.call(URL, file);
     };
-    HTMLAnchorElement.prototype.click = function () { download = this.download; };
+    HTMLAnchorElement.prototype.click = function () { download = this.download; downloads++; };
     get('#assignments-xlsx-download').click();
+    await wait(() => downloads === 1);
     expect(download?.endsWith('.xlsx') && blob instanceof Blob);
     const exported = await parseAssignmentsWorkbook(await blob.arrayBuffer());
     expect(!exported.issues.length && exported.rows.length === 1 &&
       exported.rows[0].id === 2 && exported.rows[0].taskName === initial[1].taskName &&
       exported.rows[0].estimatedHours === initial[1].estimatedHours && exported.rows[0].version === initial[1].version);
     let printed;
-    window.print = () => { printed = get('.assignments-print'); };
+    window.print = () => { printed = get('.assignments-print'); prints++; };
     get('#assignments-print').click();
+    await wait(() => prints === 1);
     expect(printed?.querySelector('h1')?.textContent === '업무 배정표' &&
       printed.querySelector('p').textContent.includes(initial[1].taskName + ' · 1건') &&
       printed.querySelectorAll('tbody tr').length === 1 && printed.querySelector('tbody td').textContent === '2');
@@ -128,6 +144,25 @@ export async function exerciseAssignmentFiles() {
     expect(apply.disabled && !get('#assignments-save').disabled && cell(1, 'taskName').textContent === taskName &&
       cell(1, 'estimatedHours').textContent === '0' && JSON.stringify(await database()) === JSON.stringify(initial));
 
+    stage = 'output_scope_uncertain';
+    const downloadButton = get('#assignments-xlsx-download');
+    const printButton = get('#assignments-print');
+    const filesPanel = get('#assignments-files');
+    const assignmentPanel = get('#assignments-panel');
+    window.fetch = (url, options) => url === '/api/egov/auth/assignments' && options?.method === 'GET'
+      ? Promise.resolve(new Response(null, { status: 504 })) : fetchScope(url, options);
+    downloadButton.click();
+    await wait(() => assignmentPanel.dataset.assignmentsState === 'uncertain' && !downloadButton.disabled);
+    expect(workbooks === 1 && downloads === 1 && prints === 1 && !get('.assignments-print') &&
+      !filesPanel.hidden && cell(1, 'taskName').textContent === taskName && get('#assignments-save').disabled);
+    window.fetch = fetchScope;
+    downloadButton.click();
+    await wait(() => downloads === 2);
+    const currentDraft = await parseAssignmentsWorkbook(await blob.arrayBuffer());
+    expect(workbooks === 2 && currentDraft.rows[0].taskName === taskName &&
+      currentDraft.rows[0].version === initial[0].version && !get('#assignments-save').disabled &&
+      JSON.stringify(await database()) === JSON.stringify(initial));
+
     stage = 'persist_and_logout';
     get('#assignments-save').click();
     await wait(() => get('#assignments-panel').dataset.assignmentsState === 'saved');
@@ -139,10 +174,28 @@ export async function exerciseAssignmentFiles() {
     get('[data-logout]').click();
     await wait(() => get('#assignments-files').hidden && apply.disabled && !status.textContent &&
       get('#authentication')?.dataset.authState === 'anonymous');
+    for (const [button, action] of [[downloadButton, 'download'], [printButton, 'print']]) {
+      stage = 'revoked_scope_' + action;
+      get('[data-refresh]').click();
+      await wait(() => !get('[data-login]').disabled);
+      change(get('#login-id'), 'user');
+      change(get('#login-password'), 'User@1234');
+      get('#authentication form').requestSubmit();
+      await wait(() => !filesPanel.hidden && !button.disabled && !!cell(1, 'taskName'));
+      // Invalidate the shared server session without changing this page's cached UI.
+      await revokeSession();
+      expect(!filesPanel.hidden && !button.disabled && cell(1, 'taskName').textContent === taskName);
+      button.click();
+      await wait(() => filesPanel.hidden && button.disabled &&
+        assignmentPanel.dataset.assignmentsState === 'unauthorized' &&
+        get('#authentication')?.dataset.authState === 'anonymous');
+      expect(workbooks === 2 && downloads === 2 && prints === 1 && !get('.assignments-print'));
+    }
     return { pass: true, checks, stage: 'complete' };
   } catch {
     return { pass: false, checks, stage };
   } finally {
+    window.fetch = fetchScope;
     URL.createObjectURL = createUrl;
     HTMLAnchorElement.prototype.click = clickLink;
     window.print = print;

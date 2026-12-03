@@ -167,8 +167,25 @@ export function mountAssignmentFiles(root: HTMLElement, scope: Scope, client: As
     actions.report(client.dirty ? 'dirty' : 'ready');
   });
 
-  listen(scope, download, 'click', () => {
-    if (!client.visible || !actions.commitInput()) return;
+  async function withCurrentScope(output: () => void): Promise<void> {
+    if (busy || !client.visible || !client.canRefresh || !sameSession() || !actions.commitInput()) return;
+    const started = session;
+    const stillCurrent = (): boolean => !scope.disposed && sameSession() && session === started;
+    busy = true;
+    try {
+      const refresh = client.refresh();
+      actions.busyChanged();
+      const outcome = await refresh;
+      if (!stillCurrent()) return;
+      actions.report(outcome === 'ready' && client.dirty ? 'dirty' : outcome);
+      if (outcome === 'ready' && stillCurrent() && client.canSubmit) output();
+    } finally {
+      busy = false;
+      if (!scope.disposed) actions.busyChanged();
+    }
+  }
+
+  function downloadWorkbook(): void {
     try {
       const url = URL.createObjectURL(new Blob([createAssignmentsWorkbook(actions.query().rows)], { type: mime }));
       const link = document.createElement('a');
@@ -179,9 +196,9 @@ export function mountAssignmentFiles(root: HTMLElement, scope: Scope, client: As
     } catch {
       display('조회 결과의 XLSX 파일을 만들지 못했습니다.');
     }
-  });
-  listen(scope, print, 'click', () => {
-    if (!client.visible || !actions.commitInput()) return;
+  }
+
+  function printReport(): void {
     const { text, rows } = actions.query();
     removeReport();
     report = document.createElement('section');
@@ -209,7 +226,10 @@ export function mountAssignmentFiles(root: HTMLElement, scope: Scope, client: As
     report.append(heading, summary, table);
     document.body.append(report);
     window.print();
-  });
+  }
+
+  listen(scope, download, 'click', () => { void withCurrentScope(downloadWorkbook); });
+  listen(scope, print, 'click', () => { void withCurrentScope(printReport); });
   return { render, invalidate };
 }
 
