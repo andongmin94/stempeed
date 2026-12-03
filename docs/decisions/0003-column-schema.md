@@ -13,6 +13,8 @@ TypeScript 제네릭이나 `as T`는 서버 JSON을 검증하지 않는다. 여�
 문자열 길이, 숫자 포함 경계, 안전 정수 검사만 제공한다. 전체 스키마를 추정하지 않는다.
 기존 Dataset API에 선택적인 두 번째 생성자 인수 `{ schema }`를 추가한다. 기존 호출은 변경하지 않는다.
 
+이번 업무 화면에서 사용하는 공개 범위는 기존 `Dataset`, `defineSchema`, `Schema` 및 `InferSchema` 계약이다. 입력 문자열을 숫자·빈 값으로 해석하는 방식, 셀 선택, 포커스 및 서버 저장은 화면 계층에 둔다. 이번 변경에서 이들 동작을 Dataset의 공개 메서드로 추가하지 않는다. [타입·값·오류 계약](../API.md)
+
 외부 입력은 `schema.parse`, `parseRows`, `parsePatch`에서 unknown으로 받는다.
 Dataset의 typed insert/update/replace는 넓히지 않아 잘못된 타입을 컴파일 시에도 잡는다.
 스키마를 지정한 Dataset은 자신의 변경 경계에서도 검사하여 파싱을 빼먹은 JS 호출을 거부한다.

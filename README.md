@@ -13,7 +13,7 @@ TypeScript와 웹 표준으로 만드는 독립적인 오픈소스 엔터프라�
 - `@stempeed/data`: 스칼라 행, 원본 보존, 추가·수정·삭제 추적, 로컬 확정·취소, 구독, 선택적 열 스키마와 외부 입력 검증.
 - `@stempeed/core`: 리소스를 역순으로 한 번씩 해제하는 `Scope`.
 - `examples/workbench`: 가상 구성원 편집, 이름/부서 입력 검증, 초안 보존, 오류 설명, 키보드 취소/반영.
-- `examples/egovframe`: 공식 샘플 게시판 조회, 선택적 인증, Java 확장을 사용한 게시글 한 건의 조건부 저장.
+- `examples/egovframe`: 한 번 로그인해 게시판과 업무 배정표를 탭으로 전환합니다. Java/HSQL에서 게시글은 한 건씩, 배정표는 여러 행을 한 번에 조건부 저장합니다.
 - strict TypeScript 빌드, API 타입 검사, Node 테스트, 의존성 정책 검사, Ubuntu/Windows CI.
 
 런타임 패키지의 외부 의존성은 없습니다. TypeScript는 개발 도구이며,
@@ -44,7 +44,7 @@ npm run dev
 
 브라우저 DOM 회귀 검사는 `/tests/workbench.html`에서 실행할 수 있습니다.
 `npm run check`는 Node/타입/HTTP 검사입니다. 실제 URL DOM 검사는 별도의 `node scripts/smoke-browser.mjs`로 실행하며 CI Ubuntu에 연결했습니다.
-실행 정의와 성공 여부는 구분하며 해당 SHA의 CI를 확인하세요. Windows 실물 한글 IME·스크린리더는 아직 미검증입니다.
+현재 커밋의 실행 결과는 CI에서, OS 입력기·스크린리더별 수동 검증 범위는 [현재 상태](docs/PROGRESS.md)에서 확인하세요.
 상세 결과와 환경 차이는 [Workbench 검증 기록](docs/verification/S1-workbench.md)을 확인하세요.
 
 ## eGovFrame 조회 예제 · G1a

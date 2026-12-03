@@ -115,13 +115,13 @@ git clone https://github.com/eGovFramework/egovframe-template-simple-backend.git
 git -C "$scratch_dir/upstream" checkout --detach 8194e04822d439e204f0a21f2d2840c7ec0ec807
 node integrations/egovframe/editor/prepare.mjs "$scratch_dir/upstream" "$scratch_dir/server"
 cd "$scratch_dir/server"
-mvn -B -ntp -Dtest=StempeedArticleEditorTest package
+mvn -B -ntp -Dtest=StempeedArticleEditorTest,StempeedAssignmentsTest package
 export EGOV_JWT_SECRET="$(openssl rand -hex 32)"
 export EGOV_CRYPTO_KEY="$(openssl rand -hex 16)"
 java -jar target/egovframe-boot-simple-backend-5.1.0.jar \
   --server.address=127.0.0.1 --server.port=8080 --stempeed.editor.enabled=true \
   --Globals.DbType=hsql --spring.sql.init.mode=always --spring.sql.init.encoding=UTF-8 \
-  "--spring.sql.init.data-locations=file:$repo_dir/integrations/egovframe/editor/migration.sql,file:$repo_dir/tests/fixtures/egovframe-seed.sql"
+  "--spring.sql.init.data-locations=file:$repo_dir/integrations/egovframe/editor/migration.sql,file:$repo_dir/tests/fixtures/egovframe-seed.sql,file:$repo_dir/tests/fixtures/egovframe-assignment-seed.sql,file:$repo_dir/tests/fixtures/egovframe-assignment-load-seed.sql"
 ```
 
 두 번째 터미널에서 Stempeed 루트로 이동해 다음을 실행한다.
@@ -136,3 +136,5 @@ STEMPEED_EGOV_BACKEND=http://127.0.0.1:8080 \
 저장 후 서버 버전을 확인하면 현재 제목·본문·버전을 다시 조회한다. Java 서버는 최초 작성자와 관리자에게만 편집용 상세 조회와 저장을 허용한다.
 `If-Match`가 오래되면 412를 반환한다. 충돌이나 응답 유실 뒤에는 서버 값을 다시 읽고 초안을 비교한다.
 같은 DB에 기존 클라이언트가 무조건 PUT을 보내면 이후 편집을 덮어쓸 수 있다. 실행 환경과 검증 범위는 [현재 상태](../../docs/PROGRESS.md)에서 확인한다.
+
+같은 화면에서 **업무 배정표 열기**를 선택하면 로그인한 사용자가 조회할 수 있는 업무가 표시된다. 업무명과 예상 시간을 편집한 뒤 저장하고 다시 조회한다. 일반 계정은 자기 배정만, 관리자는 전체 배정을 조회·수정할 수 있다. 메뉴나 탭으로 게시판에 돌아가도 검색어와 편집 중인 값은 보존된다. 같은 출처의 Nexacro 폼에서도 이 두 화면을 연다. [Nexacro 실행 안내](../nexacro24/README.md)
