@@ -3,13 +3,20 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Stempeed · eGovFrame 연동 실험</title>
+  <link rel="stylesheet" href="/theme.css">
   <link rel="stylesheet" href="/styles.css">
   <script type="module" src="/examples/egovframe/dist/main.js"></script>
 </head>
 <body>
 <header><span class="brand">stempeed</span><span>INTEGRATION LAB · PRE-ALPHA</span></header>
 <main data-state="idle">
-  <h1>업무 화면</h1>
+  <div class="page-heading">
+    <h1>업무 화면</h1>
+    <div class="theme-picker"><label for="screen-theme">화면 테마</label><select id="screen-theme">
+      <option value="public">공공 서비스</option>
+      <option value="office">고밀도 업무</option>
+    </select></div>
+  </div>
   <p class="intro">공개 게시판은 읽기 전용으로 조회할 수 있습니다. 편집 모드에서는 로그인 후 게시판과 업무 배정표를 사용할 수 있습니다.</p>
   <section id="authentication" aria-labelledby="auth-heading">
     <h2 id="auth-heading">로그인</h2>

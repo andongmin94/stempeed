@@ -13,6 +13,7 @@ import { chromeChecks } from './chrome-auth-check.mjs';
 import { exerciseArticleForm, exerciseHostSession } from '../tests/browser/editor-live.mjs';
 import { exerciseAssignments, exerciseAssignmentScale } from '../tests/browser/assignments-live.mjs';
 import { exerciseAssignmentsGrid } from '../tests/browser/assignments-grid.mjs';
+import { exerciseAssignmentFiles } from '../tests/browser/assignments-files.mjs';
 import { BoardClient } from '../examples/egovframe/dist/board-client.js';
 const pin = JSON.parse(await readFile(new URL('../integrations/egovframe/upstream.json', import.meta.url), 'utf8'));
 const datasetMode = process.env.STEMPEED_EGOV_DATASET;
@@ -99,8 +100,10 @@ try {
     assert.ok(scale.pass, `Database grid workflow stopped at ${scale.stage}`);
     const grid = await chromeChecks(origin + '/board-list', '/board-list', [`(${exerciseAssignmentsGrid})()`]);
     assert.ok(grid.pass, `Large grid browser workflow stopped at ${grid.stage}`);
+    const files = await chromeChecks(origin, '/', ['(' + exerciseAssignmentFiles + ')()']);
+    assert.ok(files.pass, 'Assignment workbook browser workflow stopped at ' + files.stage);
     assignments = { browser: workload.version, browserChecks: workload.checks, databaseGridChecks: scale.checks,
-      syntheticGridChecks: grid.checks };
+      syntheticGridChecks: grid.checks, workbookChecks: files.checks };
   }
   const report = {
     authentication,

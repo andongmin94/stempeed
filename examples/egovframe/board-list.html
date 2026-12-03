@@ -3,12 +3,19 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Stempeed 게시판 목록</title>
+  <link rel="stylesheet" href="/theme.css">
   <link rel="stylesheet" href="/styles.css">
   <script type="module" src="/examples/egovframe/dist/main.js"></script>
 </head>
 <body>
 <main class="board-list" data-state="idle">
-  <h1 id="board-heading">게시판 목록</h1>
+  <div class="page-heading">
+    <h1 id="board-heading">게시판 목록</h1>
+    <div class="theme-picker"><label for="screen-theme">화면 테마</label><select id="screen-theme">
+      <option value="public">공공 서비스</option>
+      <option value="office">고밀도 업무</option>
+    </select></div>
+  </div>
   <p id="host-session-status" role="status" hidden></p>
   <!-- work-menu -->
   <div id="board-panel" data-work-panel="board">

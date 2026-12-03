@@ -119,6 +119,19 @@ export async function exerciseArticleForm(reloaded) {
       await wait(() => find('#article-editor').dataset.editorState === 'invalid' &&
         document.activeElement === title && title.getAttribute('aria-invalid') === 'true' &&
         title.getAttribute('aria-errormessage') === 'article-title-error' && !find('#article-title-error').hidden);
+      stage = 'article_theme_preserves_validation';
+      const publicHeight = title.getBoundingClientRect().height;
+      const theme = find('#screen-theme');
+      theme.focus();
+      theme.value = 'office';
+      theme.dispatchEvent(new Event('change', { bubbles: true }));
+      if (document.activeElement !== theme || document.documentElement.dataset.theme !== 'office' ||
+          title !== find('#article-title') || title.value !== '   ' || title.getBoundingClientRect().height >= publicHeight ||
+          title.getAttribute('aria-errormessage') !== 'article-title-error' || find('#article-title-error').hidden) throw new Error(stage);
+      title.focus();
+      if (document.activeElement !== title || getComputedStyle(title).outlineStyle !== 'solid' ||
+          getComputedStyle(title).borderColor !== getComputedStyle(find('#article-title-error')).color) throw new Error(stage);
+      checks += 2;
       input('#article-title', seededTitle);
       if (title.hasAttribute('aria-invalid') || !find('#article-title-error').hidden) throw new Error(stage);
       expectLeaveGuard('correcting_invalid_title_allows_leave', false);

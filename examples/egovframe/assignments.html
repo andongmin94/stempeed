@@ -23,6 +23,20 @@
       <div id="assignments-viewport" role="presentation"><div id="assignments-rows" role="rowgroup"></div></div>
     </div>
   </div>
+  <div id="assignments-files" class="assignment-files" role="group" aria-label="업무 배정표 파일과 인쇄" hidden>
+    <div class="assignment-files-actions">
+      <button id="assignments-xlsx-download" type="button" disabled>조회 결과 XLSX 내보내기</button>
+      <button id="assignments-print" type="button" disabled>조회 결과 인쇄</button>
+      <div>
+        <label for="assignments-xlsx-file">XLSX 가져오기</label>
+        <input id="assignments-xlsx-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-describedby="assignments-files-help" disabled>
+      </div>
+      <button id="assignments-xlsx-apply" type="button" disabled>파일 변경 적용</button>
+    </div>
+    <p id="assignments-files-help">내보낸 양식에서 업무명과 예상 시간을 바꾼 뒤 파일을 선택하세요. 배정 ID와 버전을 유지하세요.</p>
+    <p id="assignments-files-status" role="status"></p>
+    <ul id="assignments-files-issues" aria-label="가져오기 오류" hidden></ul>
+  </div>
   <div id="assignments-comparison" hidden>
     <h3>서버의 업무 배정표</h3>
     <ul id="assignments-remote-rows"></ul>

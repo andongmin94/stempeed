@@ -25,9 +25,13 @@ const routes = new Map([
   ['/board-list', ['examples/egovframe/board-list.html', 'text/html; charset=utf-8']],
   ['/board-work', ['examples/egovframe/board-list.html', 'text/html; charset=utf-8']],
   ['/styles.css', ['examples/egovframe/styles.css', 'text/css; charset=utf-8']],
+  ['/theme.css', ['examples/egovframe/theme.css', 'text/css; charset=utf-8']],
   ['/assignments.css', ['examples/egovframe/assignments.css', 'text/css; charset=utf-8']],
+  ['/assignments-files.css', ['examples/egovframe/assignments-files.css', 'text/css; charset=utf-8']],
   ...['main', 'board-contract', 'board-client', 'board-view', 'auth-client', 'auth-view', 'editor-client', 'editor-view',
-    'work-tabs', 'assignments-client', 'assignments-view', 'assignments-grid', 'grid-controls', 'board-grid', 'form-input'].map(name => [
+    'work-tabs', 'assignments-client', 'assignments-view', 'assignments-grid', 'grid-controls', 'board-grid', 'form-input',
+    'assignments-files', 'assignments-workbook', 'xlsx-package',
+    'theme'].map(name => [
     `/examples/egovframe/dist/${name}.js`, [`examples/egovframe/dist/${name}.js`, 'text/javascript; charset=utf-8'],
   ]),
   ...['index', 'schema'].map(name => [
@@ -172,7 +176,7 @@ export function createEgovDevServer({ backend, nexacroHostOrigin, nexacroWreDir,
             .replace('<!-- work-menu -->', () => menu)
             .replace('<!-- assignments-panel -->', () =>
               `<div id="assignments-panel" data-work-panel="assignments" hidden>${assignments}</div>`)
-            .replace('</head>', '<link rel="stylesheet" href="/assignments.css"></head>');
+            .replace('</head>', '<link rel="stylesheet" href="/assignments.css"><link rel="stylesheet" href="/assignments-files.css"></head>');
         }
       }
       if (boardWork) response.setHeader('Content-Security-Policy', contentPolicy + "'self'");

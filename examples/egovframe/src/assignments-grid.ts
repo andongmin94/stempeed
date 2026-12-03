@@ -8,7 +8,6 @@ type Patch = Partial<Pick<AssignmentRow, 'taskName' | 'estimatedHours'>>;
 interface Edit { readonly id: number; readonly patch: Patch; }
 interface RowView { readonly row: HTMLDivElement; readonly cells: HTMLDivElement[]; readonly text: HTMLSpanElement[]; }
 interface Draft { readonly id: number; readonly column: number; readonly initial: string; }
-const rowHeight = 40;
 const overscan = 4;
 const columns = ['taskName', 'estimatedHours'] as const;
 const labels = ['업무명', '예상 시간'] as const;
@@ -29,6 +28,7 @@ function parse(value: string, column: number): { patch: Patch } | { error: strin
 export function mountAssignmentGrid(root: HTMLElement, scope: Scope,
   edit: (updates: readonly Edit[]) => boolean, changed: () => void) {
   const grid = element<HTMLDivElement>(root, '#assignments-grid');
+  const header = element<HTMLDivElement>(root, '.assignments-header');
   const viewport = element<HTMLDivElement>(root, '#assignments-viewport');
   const canvas = element<HTMLDivElement>(root, '#assignments-rows');
   const currentRow = element(root, '#assignments-current-row');
@@ -39,6 +39,7 @@ export function mountAssignmentGrid(root: HTMLElement, scope: Scope,
   field.rows = 1;
   const views = new Map<number, RowView>();
   const selection = new GridSelection(columns.length);
+  let rowHeight = readRowHeight();
   let rows: readonly AssignmentRow[] = [];
   let indexes = new Map<number, number>();
   let activeId: number | undefined;
@@ -59,6 +60,23 @@ export function mountAssignmentGrid(root: HTMLElement, scope: Scope,
   }
   function setError(message: string): void { showInputError(field, error, message); }
   function pasteError(message: string): void { setError(message); changed(); }
+  function readRowHeight(): number {
+    // The header and body rows share a CSS height, including when this work tab is hidden.
+    return Number.parseFloat(getComputedStyle(header).height);
+  }
+  function layout(): void {
+    const height = readRowHeight();
+    if (height > 0 && height !== rowHeight) {
+      const top = viewport.scrollTop;
+      const atEnd = top > 0 && rows.length * rowHeight - viewport.clientHeight - top < 1;
+      const firstRow = top / rowHeight;
+      rowHeight = height;
+      const canvasHeight = rows.length * height;
+      canvas.style.height = `${canvasHeight}px`;
+      viewport.scrollTop = atEnd ? canvasHeight - viewport.clientHeight : firstRow * height;
+    }
+    paint();
+  }
   function pageRows(): number { return Math.max(1, Math.floor(viewport.clientHeight / rowHeight)); }
   function cellId(id: number, column: number): string { return `assignments-cell-${id}-${columns[column]}`; }
   function createRow(record: AssignmentRow): RowView {
@@ -169,7 +187,8 @@ export function mountAssignmentGrid(root: HTMLElement, scope: Scope,
     const { row, column } = selection.active;
     const record = rows[row];
     if (!editable || !record) return;
-    if (!draft) {
+    const newDraft = !draft;
+    if (newDraft) {
       const initial = textareaValue(display(record, column));
       draft = { id: record.id, column, initial };
       field.value = initial;
@@ -181,7 +200,7 @@ export function mountAssignmentGrid(root: HTMLElement, scope: Scope,
     }
     reveal();
     field.focus();
-    field.select();
+    if (newDraft) field.select();
     changed();
   }
   function choose(event: MouseEvent): void {
@@ -226,9 +245,9 @@ export function mountAssignmentGrid(root: HTMLElement, scope: Scope,
   });
   listen(scope, field, 'blur', event => {
     const next = event instanceof FocusEvent ? event.relatedTarget : null;
-    // A work-tab transition keeps the editor mounted so the shell can restore this input and selection.
+    // Work-tab and theme navigation leave the input mounted with its draft and selection.
     if (field.closest('[hidden]') || (next instanceof Element &&
-        next.closest('[data-work-tab], [data-open-work], [data-close-work]'))) return;
+        next.closest('[data-work-tab], [data-open-work], [data-close-work], #screen-theme'))) return;
     if (input.composing) deferredBlur = true;
     else if (editable) commit();
   });
@@ -267,7 +286,8 @@ export function mountAssignmentGrid(root: HTMLElement, scope: Scope,
     changed(); reveal();
   });
   listen(scope, viewport, 'scroll', paint);
-  const observer = new ResizeObserver(paint);
+  const observer = new ResizeObserver(layout);
+  observer.observe(header);
   observer.observe(viewport);
   scope.add(() => observer.disconnect());
   return {

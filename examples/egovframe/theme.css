@@ -1,0 +1,50 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+:root {
+  --page: #f3f6fa;
+  --surface: #fff;
+  --surface-muted: #edf3fc;
+  --text: #1b2433;
+  --muted: #465770;
+  --line: #c6d1df;
+  --control-line: #606f83;
+  --primary: #164fc2;
+  --on-primary: #fff;
+  --focus: #0b49ad;
+  --selection: #dce9ff;
+  --error: #ab241e;
+  --text-size: 1rem;
+  --text-leading: 1.5;
+  --flow-gap: 1rem;
+  --section-padding: 1.5rem;
+  --section-radius: .5rem;
+  --control-height: 3rem;
+  --control-inline: 1rem;
+  --control-radius: .375rem;
+  --table-block: .75rem;
+  --table-inline: 1rem;
+  --assignment-row-height: 3.25rem;
+}
+
+:root[data-theme="office"] {
+  --page: #edf2ef;
+  --surface-muted: #e5eee8;
+  --text: #1e2924;
+  --muted: #40574d;
+  --line: #bbcabe;
+  --control-line: #5d7467;
+  --primary: #215b47;
+  --focus: #185c43;
+  --selection: #daebdf;
+  --error: #a5232a;
+  --text-size: .9375rem;
+  --text-leading: 1.4;
+  --flow-gap: .625rem;
+  --section-padding: 1rem;
+  --section-radius: .25rem;
+  --control-height: 2.25rem;
+  --control-inline: .625rem;
+  --control-radius: .25rem;
+  --table-block: .375rem;
+  --table-inline: .75rem;
+  --assignment-row-height: 2.125rem;
+}

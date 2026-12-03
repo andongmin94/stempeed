@@ -213,7 +213,10 @@ test('eGov HTML and every runtime module are served with restrictive headers', a
       assert.ok(match[1].startsWith('.')); todo.push(new URL(match[1], url).href);
     }
   }
-  assert.equal(seen.size, 18);
+  assert.equal(seen.size, 22);
+  for (const name of ['theme', 'assignments-files', 'assignments-workbook', 'xlsx-package']) {
+    assert.ok(seen.has(new URL(`/examples/egovframe/dist/${name}.js`, base).href), name);
+  }
   for (const name of ['board-view', 'board-grid', 'work-tabs', 'form-input', 'assignments-client', 'assignments-view', 'assignments-grid', 'grid-controls']) {
     assert.ok(seen.has(new URL(`/examples/egovframe/dist/${name}.js`, base).href), name);
   }

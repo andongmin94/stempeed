@@ -1,0 +1,21 @@
+.assignment-files {
+  margin-block: var(--flow-gap, 1rem);
+  padding-block-start: var(--flow-gap, 1rem);
+  border-block-start: 1px solid var(--line);
+}
+.assignment-files-actions { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; }
+.assignment-files label { display: block; }
+#assignments-files-help, #assignments-files-status, #assignments-files-issues { margin-block: .5rem 0; }
+#assignments-files-issues { color: var(--error); max-block-size: 12rem; overflow: auto; }
+.assignments-print { display: none; }
+@media print {
+  body:has(> .assignments-print) { display: block; min-width: 0; margin: 0; color: #000; background: #fff; }
+  body:has(> .assignments-print) > :not(.assignments-print) { display: none !important; }
+  .assignments-print { display: block; border: 0; margin: 0; padding: 0; }
+  .assignments-print table { border-collapse: collapse; width: 100%; min-width: 0; }
+  .assignments-print thead { display: table-header-group; }
+  .assignments-print tr { break-inside: avoid; }
+  .assignments-print :is(th, td) { padding: .2rem .4rem; border: 1px solid #666; text-align: left; }
+  .assignments-print td { white-space: pre-wrap; overflow-wrap: anywhere; }
+}
+

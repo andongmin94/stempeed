@@ -26,6 +26,13 @@ export async function exerciseAssignments(nexacro = false) {
   function key(target, name, options = {}) {
     target.dispatchEvent(new board.defaultView.KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...options }));
   }
+  function theme(value) {
+    const picker = find('#screen-theme');
+    picker.focus();
+    picker.value = value;
+    picker.dispatchEvent(new board.defaultView.Event('change', { bubbles: true }));
+    expect(board.activeElement === picker && board.documentElement.dataset.theme === value);
+  }
   function clipboard(target, event, text) {
     const data = new board.defaultView.DataTransfer();
     if (text !== undefined) data.setData('text/plain', text);
@@ -63,6 +70,15 @@ export async function exerciseAssignments(nexacro = false) {
     first.click();
     key(board.activeElement, 'ArrowRight', { shiftKey: true });
     expect(clipboard(board.activeElement, 'copy') === first.textContent + '\t' + first.nextElementSibling.textContent);
+    stage = 'board_theme_preserves_grid';
+    const keyword = find('#keyword');
+    const publicControlHeight = keyword.getBoundingClientRect().height;
+    const publicRowHeight = first.parentElement.getBoundingClientRect().height;
+    theme('office');
+    expect(first === find('#rows tr:first-child td:first-child') && first.getAttribute('aria-selected') === 'true' &&
+      first.nextElementSibling.getAttribute('aria-selected') === 'true');
+    expect(keyword.getBoundingClientRect().height < publicControlHeight &&
+      first.parentElement.getBoundingClientRect().height < publicRowHeight);
     stage = 'owner_rows';
     find('[data-open-work="assignments"]').click();
     await wait(() => cell(1, 'taskName') && cell(2, 'taskName'));
@@ -82,6 +98,28 @@ export async function exerciseAssignments(nexacro = false) {
     change(input, '취소할 입력');
     key(input, 'Escape');
     expect(board.activeElement === grid && cell(1, 'taskName').textContent === initial[0].taskName);
+    stage = 'assignment_theme_preserves_invalid_draft';
+    key(grid, 'ArrowRight');
+    key(grid, 'Enter');
+    const invalid = find('#assignments-cell-input');
+    change(invalid, '3.5');
+    key(invalid, 'Enter');
+    invalid.setSelectionRange(1, 2, 'backward');
+    const error = find('#assignments-error');
+    const header = find('.assignments-header');
+    const denseRowHeight = header.getBoundingClientRect().height;
+    const denseSearchHeight = search.getBoundingClientRect().height;
+    expect(board.activeElement === invalid && invalid.getAttribute('aria-errormessage') === error.id && !error.hidden);
+    theme('public');
+    expect(header.getBoundingClientRect().height > denseRowHeight && search.getBoundingClientRect().height > denseSearchHeight &&
+      find('#assignments-cell-input') === invalid && invalid.value === '3.5' && !error.hidden);
+    grid.focus();
+    key(grid, 'F2');
+    expect(board.activeElement === invalid && invalid.getAttribute('aria-invalid') === 'true' &&
+      invalid.selectionStart === 1 && invalid.selectionEnd === 2 && invalid.selectionDirection === 'backward');
+    key(invalid, 'Escape');
+    key(grid, 'Home', { ctrlKey: true });
+    expect(error.hidden && cell(1, 'estimatedHours').textContent === String(initial[0].estimatedHours));
     stage = 'atomic_paste';
     clipboard(grid, 'paste', '변경 보류\t7\r\n실패\t1000');
     expect(!find('#assignments-error').hidden && find('#assignments-save').disabled &&

@@ -4,9 +4,13 @@ export async function exerciseAssignmentsGrid() {
   let stage = 'setup';
   let checks = 0;
   let scope;
+  const theme = document.querySelector('#screen-theme');
+  const originalTheme = theme.value;
   const fixture = document.createElement('section');
   fixture.innerHTML = '<p id="assignments-error" hidden></p><p id="assignments-current-row"></p>' +
-    '<div id="assignments-grid" role="grid" tabindex="0"><div id="assignments-viewport" role="presentation">' +
+    '<div id="assignments-grid" role="grid" tabindex="0"><div class="assignments-header" role="row">' +
+    '<div role="columnheader">업무명</div><div role="columnheader">예상 시간</div></div>' +
+    '<div id="assignments-viewport" role="presentation">' +
     '<div id="assignments-rows" role="rowgroup"></div></div></div>';
   const styles = document.createElement('link');
   styles.rel = 'stylesheet';
@@ -23,6 +27,11 @@ export async function exerciseAssignmentsGrid() {
   const input = (target, value, isComposing = false) => {
     target.value = value;
     target.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing }));
+  };
+  const settleLayout = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const setTheme = value => {
+    theme.value = value;
+    theme.dispatchEvent(new Event('change', { bubbles: true }));
   };
   try {
     const loaded = new Promise((resolve, reject) => { styles.onload = resolve; styles.onerror = reject; });
@@ -122,6 +131,45 @@ export async function exerciseAssignmentsGrid() {
     verify(!pasteImage.defaultPrevented && rows[0].estimatedHours === 18 && mutations === 3);
     clipboard(grid, 'paste', '');
     verify(rows[0].estimatedHours === null && mutations === 4);
+
+    stage = 'virtual_geometry_at_both_densities';
+    const header = get('.assignments-header');
+    const publicHeight = header.getBoundingClientRect().height;
+    verify(document.documentElement.dataset.theme === 'public' && canvas.clientHeight === publicHeight * total);
+    viewport.scrollTop = publicHeight * 3000;
+    await settleLayout();
+    theme.focus();
+    setTheme('office');
+    await settleLayout();
+    const officeHeight = header.getBoundingClientRect().height;
+    const row = get('[aria-rowindex="3002"]');
+    verify(officeHeight < publicHeight && canvas.clientHeight === officeHeight * total && canvas.children.length < 24);
+    verify(document.activeElement === theme && grid.getAttribute('aria-activedescendant') === 'assignments-cell-1-estimatedHours');
+    verify(Math.abs(viewport.scrollTop / officeHeight - 3000) < 1 &&
+      Math.abs(row.getBoundingClientRect().y - viewport.getBoundingClientRect().y) < 1 &&
+      row.getBoundingClientRect().height === officeHeight);
+    grid.focus();
+    key(grid, 'End', { ctrlKey: true });
+    const last = get(`[aria-rowindex="${total + 1}"]`);
+    verify(grid.getAttribute('aria-activedescendant') === `assignments-cell-${total}-estimatedHours` &&
+      Math.abs(last.getBoundingClientRect().bottom - viewport.getBoundingClientRect().bottom) < 1);
+    setTheme('public');
+    await settleLayout();
+    verify(document.activeElement === grid && canvas.clientHeight === publicHeight * total &&
+      grid.getAttribute('aria-activedescendant') === `assignments-cell-${total}-estimatedHours` &&
+      Math.abs(last.getBoundingClientRect().bottom - viewport.getBoundingClientRect().bottom) < 1);
+    stage = 'theme_change_while_grid_hidden';
+    theme.focus();
+    fixture.hidden = true;
+    await settleLayout();
+    setTheme('office');
+    await settleLayout();
+    fixture.hidden = false;
+    widget.render(rows, true);
+    await settleLayout();
+    verify(canvas.clientHeight === officeHeight * total &&
+      grid.getAttribute('aria-activedescendant') === `assignments-cell-${total}-estimatedHours` &&
+      Math.abs(last.getBoundingClientRect().bottom - viewport.getBoundingClientRect().bottom) < 1);
     return { pass: true, checks, stage: 'complete', total, rendered, milliseconds: performance.now() - start };
   } catch {
     return { pass: false, checks, stage };
@@ -129,5 +177,6 @@ export async function exerciseAssignmentsGrid() {
     scope?.dispose();
     fixture.remove();
     styles.remove();
+    setTheme(originalTheme);
   }
 }

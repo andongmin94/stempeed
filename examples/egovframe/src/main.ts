@@ -6,10 +6,12 @@ import { mountBoard } from './board-view.js';
 import { AssignmentsClient } from './assignments-client.js';
 import { mountAssignments } from './assignments-view.js';
 import { mountWorkTabs } from './work-tabs.js';
+import { mountTheme } from './theme.js';
 
 const scope = new Scope();
 const root = document.querySelector('main');
 if (!root) throw new Error('Missing application root');
+mountTheme(root, scope);
 const authRoot = root.querySelector<HTMLElement>('#authentication');
 const hostStatus = root.dataset['hostSession'] === 'true' ? root.querySelector<HTMLElement>('#host-session-status') : null;
 const auth = authRoot || hostStatus ? new AuthClient() : undefined;

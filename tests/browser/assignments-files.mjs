@@ -1,0 +1,151 @@
+// SPDX-License-Identifier: Apache-2.0
+export async function exerciseAssignmentFiles() {
+  let stage = 'bootstrap';
+  let checks = 0;
+  const get = selector => document.querySelector(selector);
+  const cell = (id, column) => get('[data-assignment-id="' + id + '"] [data-column="' + column + '"]');
+  const expect = value => { if (!value) throw new Error(stage); checks++; };
+  async function wait(predicate) {
+    const deadline = performance.now() + 8000;
+    while (!predicate()) {
+      if (performance.now() >= deadline) throw new Error(stage);
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    checks++;
+  }
+  function change(input, value) {
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  async function database() {
+    const headers = { 'X-Stempeed-Request': '1' };
+    const session = await fetch('/api/egov/auth/session', { headers });
+    expect(session.ok);
+    headers['X-Stempeed-CSRF'] = (await session.json()).csrf;
+    const response = await fetch('/api/egov/auth/assignments', { headers });
+    expect(response.ok);
+    return (await response.json()).rows;
+  }
+
+  const createUrl = URL.createObjectURL;
+  const clickLink = HTMLAnchorElement.prototype.click;
+  const print = window.print;
+  try {
+    await wait(() => get('#authentication')?.dataset.authState === 'anonymous');
+    const denied = await fetch('/api/egov/auth/assignments', { headers: { 'X-Stempeed-Request': '1' } });
+    expect(denied.status === 401 && get('[data-open-work="assignments"]').disabled);
+    await denied.body?.cancel();
+
+    stage = 'authorized_list';
+    change(get('#login-id'), 'user');
+    change(get('#login-password'), 'User@1234');
+    get('#authentication form').requestSubmit();
+    await wait(() => !get('[data-open-work="assignments"]').disabled);
+    get('[data-open-work="assignments"]').click();
+    await wait(() => cell(1, 'taskName') && cell(2, 'taskName'));
+    const initial = await database();
+    expect(initial.length === 2 && initial[0].id === 1 && initial[1].id === 2 && !cell(3, 'taskName'));
+    const { createAssignmentsWorkbook, parseAssignmentsWorkbook } = await import('/examples/egovframe/dist/assignments-workbook.js');
+    const { openWorkbookPackage, writeWorkbookPackage } = await import('/examples/egovframe/dist/xlsx-package.js');
+
+    stage = 'filtered_export_print';
+    change(get('#assignments-search'), initial[1].taskName);
+    get('#assignments-search-form').requestSubmit();
+    expect(!cell(1, 'taskName') && cell(2, 'taskName'));
+    let download;
+    let blob;
+    URL.createObjectURL = function (file) {
+      if (file.type.endsWith('spreadsheetml.sheet')) blob = file;
+      return createUrl.call(URL, file);
+    };
+    HTMLAnchorElement.prototype.click = function () { download = this.download; };
+    get('#assignments-xlsx-download').click();
+    expect(download?.endsWith('.xlsx') && blob instanceof Blob);
+    const exported = await parseAssignmentsWorkbook(await blob.arrayBuffer());
+    expect(!exported.issues.length && exported.rows.length === 1 &&
+      exported.rows[0].id === 2 && exported.rows[0].taskName === initial[1].taskName &&
+      exported.rows[0].estimatedHours === initial[1].estimatedHours && exported.rows[0].version === initial[1].version);
+    let printed;
+    window.print = () => { printed = get('.assignments-print'); };
+    get('#assignments-print').click();
+    expect(printed?.querySelector('h1')?.textContent === '업무 배정표' &&
+      printed.querySelector('p').textContent.includes(initial[1].taskName + ' · 1건') &&
+      printed.querySelectorAll('tbody tr').length === 1 && printed.querySelector('tbody td').textContent === '2');
+    window.dispatchEvent(new Event('afterprint'));
+    expect(!get('.assignments-print'));
+    change(get('#assignments-search'), '');
+    get('#assignments-search-form').requestSubmit();
+
+    stage = 'typed_cell_errors';
+    const taskName = '=1+1 / 업무 & <검토> _X0001_';
+    const proposed = [{ ...initial[0], taskName, estimatedHours: 0 }, { ...initial[1], estimatedHours: null }];
+    const archive = openWorkbookPackage(createAssignmentsWorkbook(proposed));
+    const paths = ['[Content_Types].xml', '_rels/.rels', 'xl/workbook.xml', 'xl/_rels/workbook.xml.rels', 'xl/worksheets/sheet1.xml'];
+    const parts = new Map(await Promise.all(paths.map(async path => [path, await archive.read(path)])));
+    const worksheet = parts.get(paths[4]);
+    const invalid = new Map(parts);
+    invalid.set(paths[4], worksheet.replace(/<c r="B2"[\s\S]*?<\/c>/, '<c r="B2"><f>1+1</f><v>2</v></c>')
+      .replace('<c r="C2" t="n"><v>0</v></c>', '<c r="C2" t="n"><v>1.5</v></c>'));
+    const picker = get('#assignments-xlsx-file');
+    const apply = get('#assignments-xlsx-apply');
+    const issueList = get('#assignments-files-issues');
+    const status = get('#assignments-files-status');
+    const submit = bytes => {
+      const data = new DataTransfer();
+      data.items.add(new File([bytes], '업무 배정표.xlsx'));
+      picker.files = data.files;
+      picker.dispatchEvent(new Event('change'));
+    };
+    submit(writeWorkbookPackage(invalid));
+    await wait(() => !picker.disabled && issueList.children.length === 2);
+    expect(issueList.children[0].textContent.startsWith('B2') && issueList.children[1].textContent.startsWith('C2') &&
+      apply.disabled && cell(1, 'taskName').textContent === initial[0].taskName);
+
+    stage = 'scope_and_version_errors';
+    submit(createAssignmentsWorkbook([
+      { ...proposed[0], version: String(BigInt(proposed[0].version) + 1n) },
+      { ...proposed[1], id: 3 },
+    ]));
+    await wait(() => !picker.disabled && issueList.children.length === 2 && issueList.children[0].textContent.startsWith('D2'));
+    expect(issueList.children[1].textContent.startsWith('A3') && apply.disabled &&
+      JSON.stringify(await database()) === JSON.stringify(initial));
+
+    stage = 'shared_string_and_apply';
+    const sharedBook = new Map(parts);
+    sharedBook.set(paths[3], parts.get(paths[3]).replace('</Relationships>',
+      '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/></Relationships>'));
+    sharedBook.set(paths[0], parts.get(paths[0]).replace('</Types>',
+      '<Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/></Types>'));
+    const task = /<c r="B2" t="inlineStr"><is>(.*?)<\/is><\/c>/.exec(worksheet)?.[1];
+    expect(task);
+    sharedBook.set(paths[4], worksheet.replace(/<c r="B2"[\s\S]*?<\/c>/, '<c r="B2" t="s"><v>0</v></c>'));
+    sharedBook.set('xl/sharedStrings.xml', '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si>' +
+      task + '</si></sst>');
+    submit(writeWorkbookPackage(sharedBook));
+    await wait(() => !apply.disabled);
+    expect(status.textContent.includes('변경을 확인') && cell(1, 'taskName').textContent === initial[0].taskName);
+    apply.click();
+    expect(apply.disabled && !get('#assignments-save').disabled && cell(1, 'taskName').textContent === taskName &&
+      cell(1, 'estimatedHours').textContent === '0' && JSON.stringify(await database()) === JSON.stringify(initial));
+
+    stage = 'persist_and_logout';
+    get('#assignments-save').click();
+    await wait(() => get('#assignments-panel').dataset.assignmentsState === 'saved');
+    const saved = await database();
+    expect(saved[0].taskName === taskName && saved[0].estimatedHours === 0 &&
+      BigInt(saved[0].version) === BigInt(initial[0].version) + 1n && saved[1].estimatedHours === null);
+    submit(createAssignmentsWorkbook([{ ...saved[0], estimatedHours: 9 }]));
+    await wait(() => !apply.disabled);
+    get('[data-logout]').click();
+    await wait(() => get('#assignments-files').hidden && apply.disabled && !status.textContent &&
+      get('#authentication')?.dataset.authState === 'anonymous');
+    return { pass: true, checks, stage: 'complete' };
+  } catch {
+    return { pass: false, checks, stage };
+  } finally {
+    URL.createObjectURL = createUrl;
+    HTMLAnchorElement.prototype.click = clickLink;
+    window.print = print;
+  }
+}
+

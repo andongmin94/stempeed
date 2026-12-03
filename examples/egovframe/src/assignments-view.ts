@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Scope } from '../../../packages/core/dist/index.js';
 import type { AssignmentsClient, AssignmentsOutcome } from './assignments-client.js';
+import { mountAssignmentFiles } from './assignments-files.js';
 import { mountAssignmentGrid } from './assignments-grid.js';
 import { element, listen, trackTextInput } from './form-input.js';
 
@@ -44,6 +45,17 @@ export function mountAssignments(root: HTMLElement, client: AssignmentsClient, o
     render();
   });
   const grid = mountAssignmentGrid(root, scope, updates => client.editMany(updates), render);
+  const matching = () => {
+    const rows = client.rows;
+    const key = applied.toLowerCase();
+    return key ? rows.filter(row => row.taskName.toLowerCase().includes(key) || String(row.id).includes(key)) : rows;
+  };
+  const files = mountAssignmentFiles(root, scope, client, {
+    query: () => ({ text: applied, rows: matching() }),
+    commitInput: () => !searchInput.composing && grid.commit(true),
+    busyChanged: render,
+    report,
+  });
   const confirmLeave = (event: BeforeUnloadEvent): void => event.preventDefault();
   const dirty = (): boolean => client.dirty || client.saving || grid.changed;
   scope.add(() => window.removeEventListener('beforeunload', confirmLeave));
@@ -59,7 +71,7 @@ export function mountAssignments(root: HTMLElement, client: AssignmentsClient, o
     else searchInput.endComposition();
     searchInput.sync(user ? searchDraft : '');
     const rows = client.rows;
-    const shown = applied ? rows.filter(row => row.taskName.toLowerCase().includes(applied) || String(row.id).includes(applied)) : rows;
+    const shown = matching();
     results.hidden = !client.visible;
     searchForm.hidden = !client.visible;
     root.setAttribute('aria-busy', String(client.busy));
@@ -82,6 +94,7 @@ export function mountAssignments(root: HTMLElement, client: AssignmentsClient, o
       fragment.append(item);
     }
     remoteRows.replaceChildren(fragment);
+    files.render();
   }
   function report(outcome: AssignmentsOutcome): void {
     if (scope.disposed || outcome === 'disposed') return;
@@ -100,7 +113,7 @@ export function mountAssignments(root: HTMLElement, client: AssignmentsClient, o
   listen(scope, searchForm, 'submit', event => {
     event.preventDefault();
     if (searchInput.composing || !grid.commit(true)) return;
-    applied = search.value.trim().toLowerCase();
+    applied = search.value.trim();
     render();
   });
   listen(scope, save, 'click', () => {
@@ -127,6 +140,7 @@ export function mountAssignments(root: HTMLElement, client: AssignmentsClient, o
       if (client.canOpen) searchDraft = search.value;
       searchInput.endComposition();
       grid.lock();
+      files.invalidate();
     },
     dispose: () => scope.dispose(),
   };
