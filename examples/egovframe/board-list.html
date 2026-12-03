@@ -9,6 +9,7 @@
 <body>
 <main class="board-list" data-state="idle">
   <h1 id="board-heading">게시판 목록</h1>
+  <p id="host-session-status" role="status" hidden></p>
   <form id="search-form" role="search" aria-label="게시물 검색">
     <input type="hidden" id="board-id" value="BBSMSTR_AAAAAAAAAAAA">
     <div><label for="keyword">제목 검색</label><input id="keyword" maxlength="200" autocomplete="off"></div>
@@ -20,7 +21,7 @@
     <div class="table-scroll">
       <table>
         <caption class="sr-only">게시물 조회 결과</caption>
-        <thead><tr><th scope="col">번호</th><th scope="col">제목</th><th scope="col">작성자</th><th scope="col">등록일</th><th scope="col">조회수</th></tr></thead>
+        <thead><tr><th scope="col">번호</th><th scope="col">제목</th><th scope="col">작성자</th><th scope="col">등록일</th><th scope="col">조회수</th><th scope="col" id="article-action-column" hidden>작업</th></tr></thead>
         <tbody id="rows"></tbody>
       </table>
     </div>
@@ -33,6 +34,7 @@
       </form>
     </nav>
   </section>
+  <!-- article-editor -->
 </main>
 </body>
 </html>

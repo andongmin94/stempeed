@@ -65,5 +65,7 @@ Java 확장은 최초 작성자 또는 관리자 권한과 버전을 확인하�
 ## Nexacro 24 폼 안의 게시판 목록
 
 Desktop WRE 폼이 `WebBrowser`를 생성해 개발 서버의 `/board-list`를 연다. 목록은 기존 `BoardClient`와 Dataset으로 공개 GET 조회·검색·페이지 이동만 수행한다.
-개발 서버에서 `STEMPEED_NEXACRO_HOST_ORIGIN`으로 지정한 HTTP 루프백 출처만 이 문서를 프레임에 넣을 수 있다. 기본 업무 화면의 로그인·편집은 별도 탭에서 실행한다.
+개발 서버에서 `STEMPEED_NEXACRO_HOST_ORIGIN`으로 지정한 HTTP 루프백 출처 또는 함께 제공하는 합성 호스트가 이 문서를 프레임에 넣을 수 있다.
 메모 값과 텍스트 선택은 호스트 입력란이 소유한다. 닫을 때 폼이 WebBrowser를 제거·해제하고 메모 입력란으로 포커스와 선택 범위를 돌려준다.
+
+동일 출처 로그인 구성에서는 서버가 명시적으로 지정한 로컬 WRE 생성물을 `/nexacro/`에서 제공한다. Nexacro 폼의 로그인 컨트롤은 기존 AuthClient를 사용한다. `/board-work`의 별도 AuthClient는 동일한 HttpOnly 세션으로 서버에 현재 사용자와 CSRF를 조회한다. 부모 창의 알림은 상태 재확인이나 편집 잠금만 요청하며 자격증명·권한을 전달하지 않는다. 편집 데이터와 변경 추적은 기존 ArticleEditor의 Dataset이 맡는다. [공유 세션 계약](decisions/0006-egovframe-auth-and-write-boundary.md)

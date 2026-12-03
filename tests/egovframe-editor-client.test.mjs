@@ -30,7 +30,7 @@ test('editor uses the AuthClient session, an exact article id, and same-origin r
   assert.equal(init.method, 'GET');
   assert.equal(init.credentials, 'same-origin');
   assert.equal(init.redirect, 'error');
-  assert.deepEqual(init.headers, { Accept: 'application/json', 'X-Stempeed-Request': '1' });
+  assert.deepEqual(init.headers, { Accept: 'application/json', 'X-Stempeed-Request': '1', 'X-Stempeed-CSRF': session.csrf });
   assert.deepEqual(editor.article, original);
   assert.deepEqual(editor.baseline, original);
 });

@@ -60,9 +60,12 @@ export class AuthClient {
     this.#state = unknown;
     return this.#run('logout');
   }
-  dispose(): void {
-    this.#disposed = true; this.#generation++; this.#controller?.abort(); this.#controller = undefined;
+  invalidate(): void {
+    this.#generation++; this.#controller?.abort(); this.#controller = undefined;
     this.#csrf = undefined; this.#state = unknown;
+  }
+  dispose(): void {
+    this.#disposed = true; this.invalidate();
   }
   async #run(endpoint: 'session' | 'login' | 'logout', credentials?: { id: string; password: string }): Promise<void> {
     if (this.#disposed) throw new AuthError('disposed');

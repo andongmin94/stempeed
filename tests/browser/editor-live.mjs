@@ -131,3 +131,65 @@ export async function exerciseArticleForm(reloaded) {
     return { pass: false, checks, stage };
   }
 }
+// The CI fixture exercises the same-origin session contract without a Nexacro SDK installation.
+export async function exerciseHostSession() {
+  let stage = 'host_anonymous';
+  let checks = 0;
+  const board = document.querySelector('iframe').contentDocument;
+  const find = selector => board.querySelector(selector);
+  async function wait(predicate) {
+    const deadline = performance.now() + 8000;
+    while (!predicate()) {
+      if (performance.now() >= deadline) throw new Error(stage);
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+    checks++;
+  }
+  const { AuthClient } = await import('/examples/egovframe/dist/auth-client.js');
+  const host = new AuthClient();
+  const signal = () => window.dispatchEvent(new Event('stempeed-session-change'));
+  const row = '[data-article-open="90000011"]';
+  const saved = '호스트 로그인 세션으로 저장한 본문';
+  try {
+    await wait(() => find(row)?.disabled && find('#host-session-status').textContent.includes('로그인하세요'));
+    if (find('input[type="password"]')) throw new Error(stage);
+    stage = 'host_login';
+    await host.refresh();
+    await host.login('admin', 'Admin@1234'); // Public test account, fresh sample DB only.
+    signal();
+    await wait(() => !find(row).disabled);
+    find(row).click();
+    await wait(() => !find('#article-form').hidden && !find('#article-body').disabled);
+    stage = 'host_save';
+    const body = find('#article-body');
+    body.value = saved;
+    body.dispatchEvent(new Event('input', { bubbles: true }));
+    find('#article-save').click();
+    await wait(() => find('#article-editor').dataset.editorState === 'saved');
+    const url = '/api/egov/auth/articles/BBSMSTR_AAAAAAAAAAAA/90000011';
+    const detail = await fetch(url, { headers: { 'X-Stempeed-Request': '1' } });
+    if (!detail.ok || (await detail.json()).body !== saved) throw new Error(stage);
+    checks++;
+    stage = 'host_unavailable';
+    body.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+    body.value = '조합 중인 초안';
+    body.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true }));
+    if (!find('#article-save').disabled) throw new Error(stage);
+    window.dispatchEvent(new Event('stempeed-session-unavailable'));
+    await wait(() => find(row).disabled && body.value === '' && find('#article-save').disabled);
+    signal();
+    await wait(() => !find('#article-save').disabled && body.value === '조합 중인 초안');
+    stage = 'host_logout';
+    await host.logout();
+    await host.refresh();
+    signal();
+    await wait(() => find(row).disabled && find('#article-form').hidden && find('#article-save').disabled);
+    if (body.value !== '' || find('#article-editor').dataset.unsaved !== 'true') throw new Error(stage);
+    checks++;
+    return { pass: true, checks, stage: 'complete' };
+  } catch {
+    return { pass: false, checks, stage };
+  } finally {
+    host.dispose();
+  }
+}

@@ -19,9 +19,10 @@ const messages: Record<Exclude<EditorOutcome, 'disposed'>, string> = {
 };
 
 /** DOM and composition state for the opt-in single-article example. */
-export function mountEditor(root: HTMLElement, client: ArticleEditor): {
+export function mountEditor(root: HTMLElement, client: ArticleEditor, onUnauthorized?: () => void): {
   readonly open: (ref: ArticleRef) => Promise<void>;
   readonly render: () => void;
+  readonly finishComposition: () => void;
   readonly dispose: () => void;
 } {
   const scope = new Scope();
@@ -64,7 +65,9 @@ export function mountEditor(root: HTMLElement, client: ArticleEditor): {
     if (!article) composing.clear();
     const compositionChanged = (composing.has(title) && title.value !== article?.title) ||
       (composing.has(body) && body.value !== article?.body);
-    if (client.dirty || client.saving || compositionChanged) window.addEventListener('beforeunload', confirmLeave);
+    const unsaved = client.dirty || client.saving || compositionChanged;
+    root.dataset['unsaved'] = String(unsaved);
+    if (unsaved) window.addEventListener('beforeunload', confirmLeave);
     else window.removeEventListener('beforeunload', confirmLeave);
     if (!composing.has(title) && title.value !== (article?.title ?? '')) title.value = article?.title ?? '';
     if (!composing.has(body) && body.value !== (article?.body ?? '')) body.value = article?.body ?? '';
@@ -81,6 +84,7 @@ export function mountEditor(root: HTMLElement, client: ArticleEditor): {
   function report(outcome: Exclude<EditorOutcome, 'disposed'>): void {
     root.dataset['editorState'] = outcome;
     status.textContent = messages[outcome];
+    if (outcome === 'unauthorized') onUnauthorized?.();
     render();
   }
   async function run(state: 'opening' | 'refreshing' | 'saving', message: string,
@@ -133,6 +137,11 @@ export function mountEditor(root: HTMLElement, client: ArticleEditor): {
       if (!scope.disposed && outcome === 'ready' && !title.disabled) title.focus();
     },
     render,
+    finishComposition() {
+      if (composing.has(title)) client.edit('title', title.value);
+      if (composing.has(body)) client.edit('body', body.value);
+      composing.clear();
+    },
     dispose: () => scope.dispose(),
   };
 }

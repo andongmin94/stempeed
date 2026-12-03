@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FDL version="2.1">
-  <Form id="BoardHost" width="1000" height="720" titletext="Nexacro 업무 화면">
+  <Form id="BoardHost" width="1000" height="720" titletext="Nexacro 업무 화면" onload="initHostAuth" onclose="disposeHostAuth">
     <Layouts>
       <Layout width="1000" height="720">
         <Static id="NoteLabel" left="24" top="24" width="400" height="28" text="원래 화면에 남겨 둘 메모"/>
@@ -8,6 +8,14 @@
         <Button id="OpenEmbeddedBoard" taborder="1" left="24" top="112" width="165" height="40" text="폼에서 게시판 열기" onclick="openEmbeddedBoard"/>
         <Button id="CloseEmbeddedBoard" taborder="2" left="201" top="112" width="155" height="40" text="폼 게시판 닫기" onclick="closeEmbeddedBoard" visible="false"/>
         <Button id="OpenStempeed" taborder="3" left="368" top="112" width="240" height="40" text="Stempeed 게시판 열기 (새 탭)" onclick="openBoard"/>
+        <Static id="HostAuthIdLabel" left="460" top="24" width="138" height="28" text="게시판 아이디" visible="false"/>
+        <Edit id="HostAuthId" taborder="5" left="460" top="56" width="138" height="36" accessibilitylabel="게시판 아이디" maxlength="64" visible="false"/>
+        <Static id="HostAuthPasswordLabel" left="610" top="24" width="138" height="28" text="게시판 비밀번호" visible="false"/>
+        <Edit id="HostAuthPassword" taborder="6" left="610" top="56" width="138" height="36" accessibilitylabel="게시판 비밀번호" password="true" maxlength="512" onkeyup="submitHostAuth" visible="false"/>
+        <Button id="HostLogin" taborder="7" left="760" top="56" width="86" height="36" text="로그인" onclick="loginHost" visible="false"/>
+        <Button id="HostLogout" taborder="8" left="854" top="56" width="104" height="36" text="로그아웃" onclick="logoutHost" visible="false"/>
+        <Button id="HostAuthRefresh" taborder="9" left="854" top="112" width="104" height="40" text="세션 확인" onclick="refreshHostSession" visible="false"/>
+        <Static id="HostAuthStatus" left="622" top="112" width="222" height="40" text="인증 상태 확인 중" accessibilityrole="status" visible="false"/>
       </Layout>
     </Layouts>
     <Script type="xscript5.1"><![CDATA[
@@ -25,6 +33,114 @@ this.openBoard = function() {
     if (origin) system.execDefaultBrowser(origin + "/");
 };
 
+this.initHostAuth = function() {
+    if (typeof window === "undefined" || !/^\/nexacro\/(?:index\.html)?$/.test(window.location.pathname) ||
+        window.location.origin !== this.boardOrigin()) return;
+
+    var form = this;
+    var hostWindow = window;
+    this.hostWindow = hostWindow;
+    this.OpenEmbeddedBoard.set_enable(false);
+    hostWindow.fetch("/board-work", { method: "HEAD", credentials: "omit", cache: "no-store", redirect: "error" })
+        .then(function(response) {
+            if (form.hostWindow !== hostWindow || !response.ok) return null;
+            return import("/examples/egovframe/dist/auth-client.js");
+        }).then(function(module) {
+            if (form.hostWindow !== hostWindow) return;
+            if (!module) {
+                form.OpenEmbeddedBoard.set_enable(true);
+                return;
+            }
+
+            form.hostAuth = new module.AuthClient();
+            form.HostAuthIdLabel.set_visible(true);
+            form.HostAuthId.set_visible(true);
+            form.HostAuthPasswordLabel.set_visible(true);
+            form.HostAuthPassword.set_visible(true);
+            form.HostLogin.set_visible(true);
+            form.HostLogout.set_visible(true);
+            form.HostAuthRefresh.set_visible(true);
+            form.HostAuthStatus.set_visible(true);
+            form.onSessionExpired = function() { form.refreshHostSession(); };
+            hostWindow.addEventListener("stempeed-session-expired", form.onSessionExpired);
+            form.refreshHostSession();
+        }, function() {
+            if (form.hostWindow !== hostWindow) return;
+            form.OpenEmbeddedBoard.set_enable(true);
+            form.HostAuthStatus.set_visible(true);
+            form.HostAuthStatus.set_text("인증 화면을 준비하지 못했습니다.");
+        });
+};
+
+this.disposeHostAuth = function() {
+    if (this.hostWindow && this.onSessionExpired) {
+        this.hostWindow.removeEventListener("stempeed-session-expired", this.onSessionExpired);
+    }
+    if (this.hostAuth) this.hostAuth.dispose();
+    this.hostAuth = this.hostWindow = null;
+};
+
+this.renderHostAuth = function(message) {
+    var client = this.hostAuth;
+    var authenticated = client.state.status === "authenticated";
+    var canLogin = client.canLogin && !authenticated;
+    this.HostAuthId.set_enable(canLogin);
+    this.HostAuthPassword.set_enable(canLogin);
+    this.HostLogin.set_enable(canLogin);
+    this.HostLogout.set_enable(authenticated && !client.busy);
+    this.HostAuthRefresh.set_enable(!client.busy);
+    this.OpenEmbeddedBoard.set_enable(!client.busy && !this.BoardBrowser);
+    this.HostAuthStatus.set_text(message);
+};
+
+this.submitHostAuth = function(field, event) {
+    if (event.keycode === 13) this.loginHost();
+};
+
+this.loginHost = function() {
+    var client = this.hostAuth;
+    if (!client || !client.canLogin || client.state.status === "authenticated") return;
+    var password = this.HostAuthPassword.value || "";
+    this.HostAuthPassword.set_value("");
+    this.runHostAuth("login", client.login(this.HostAuthId.value || "", password));
+};
+
+this.logoutHost = function() {
+    var client = this.hostAuth;
+    if (!client || client.busy || client.state.status !== "authenticated") return;
+    this.HostAuthPassword.set_value("");
+    this.runHostAuth("logout", client.logout());
+};
+
+this.refreshHostSession = function() {
+    var client = this.hostAuth;
+    if (client && !client.busy) this.runHostAuth("refresh", client.refresh());
+};
+
+this.runHostAuth = function(action, pending) {
+    var form = this;
+    var client = this.hostAuth;
+    this.renderHostAuth("인증 상태 확인 중");
+    if (action === "logout") this.hostWindow.dispatchEvent(new Event("stempeed-session-unavailable"));
+    pending.then(function() {
+        if (form.hostAuth !== client) return;
+        if (action === "logout") {
+            // Prepare the anonymous session before the board independently reads it.
+            form.runHostAuth("refresh", client.refresh());
+            return;
+        }
+        var status = client.state.status;
+        form.renderHostAuth(status === "authenticated" ? "게시판 로그인됨" : status === "disabled" ?
+            "게시판 인증 설정을 확인하세요." : "게시판에 로그인하세요.");
+        // A successful check also lets an already-open board retry its own session lookup.
+        form.hostWindow.dispatchEvent(new Event("stempeed-session-change"));
+    }, function() {
+        if (form.hostAuth !== client) return;
+        form.renderHostAuth(action === "login" ? "로그인 실패. 세션을 확인하세요." : "세션을 확인하지 못했습니다.");
+        form.hostWindow.dispatchEvent(new Event("stempeed-session-unavailable"));
+    });
+};
+
 this.rememberNoteSelection = function(note) {
     this.noteSelection = note.getSelect();
 };
@@ -37,8 +153,8 @@ this.openEmbeddedBoard = function() {
     var browser = new nexacro.WebBrowser("BoardBrowser", 24, 170, null, null, 24, 24);
     this.addChild("BoardBrowser", browser);
     browser.set_taborder(4);
-    browser.set_accessibilitylabel("Stempeed 공개 게시판");
-    browser.set_url(origin + "/board-list");
+    browser.set_accessibilitylabel("Stempeed 게시판");
+    browser.set_url(origin + (this.hostAuth ? "/board-work" : "/board-list"));
     browser.show();
     this.OpenEmbeddedBoard.set_enable(false);
     this.CloseEmbeddedBoard.set_visible(true);
@@ -46,12 +162,18 @@ this.openEmbeddedBoard = function() {
 };
 
 this.closeEmbeddedBoard = function() {
+    if (this.hostAuth) {
+        var frame = this.hostWindow.document.querySelector('iframe[src="' + this.hostWindow.location.origin + '/board-work"]');
+        var boardDocument = frame && frame.contentDocument;
+        if (boardDocument && boardDocument.querySelector('#article-editor[data-unsaved="true"]') &&
+            !this.confirm("저장하지 않은 변경이 있습니다. 게시판을 닫으시겠습니까?")) return;
+    }
     var browser = this.removeChild("BoardBrowser");
     if (!browser) return;
 
     browser.destroy();
     this.CloseEmbeddedBoard.set_visible(false);
-    this.OpenEmbeddedBoard.set_enable(true);
+    this.OpenEmbeddedBoard.set_enable(!this.hostAuth || !this.hostAuth.busy);
     this.HostNote.setFocus();
     if (this.noteSelection) this.HostNote.setSelect(this.noteSelection[0], this.noteSelection[1]);
 };

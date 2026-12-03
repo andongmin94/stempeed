@@ -21,9 +21,10 @@ function listen(target: EventTarget, name: string, listener: EventListener): voi
 }
 const root = element('main');
 const authRoot = root.querySelector<HTMLElement>('#authentication');
-const auth = authRoot ? new AuthClient() : undefined;
+const hostStatus = root.dataset['hostSession'] === 'true' ? element('#host-session-status') : undefined;
+const auth = authRoot || hostStatus ? new AuthClient() : undefined;
 const editorClient = auth && root.dataset['articleEditor'] === 'enabled' ? new ArticleEditor(() => auth.editorSession) : undefined;
-const editor = editorClient ? mountEditor(element('#article-editor'), editorClient) : undefined;
+const editor = editorClient ? mountEditor(element('#article-editor'), editorClient, hostStatus ? rejectHostSession : undefined) : undefined;
 if (editor) {
   scope.add(editor.dispose);
   element('#article-action-column').hidden = false;
@@ -43,6 +44,7 @@ const pageIndex = element<HTMLInputElement>('#page-index');
 const pageJump = element<HTMLButtonElement>('#page-jump');
 const composing = new Set<EventTarget>();
 let generation = 0;
+let hostSessionGeneration = 0;
 
 function render(): void {
   results.setAttribute('aria-busy', String(client.loading));
@@ -148,12 +150,47 @@ if (editor && editorClient) {
     if (button && !button.disabled && boardId) void editor.open({ boardId, articleId: Number(button.dataset['articleOpen']) });
   });
 }
-if (authRoot && auth) {
-  scope.add(mountAuth(authRoot, auth, () => {
-    if (!editor || !editorClient) return;
-    editor.render();
-    for (const button of rows.querySelectorAll<HTMLButtonElement>('[data-article-open]')) button.disabled = !editorClient.canOpen;
-  }).dispose);
+function renderEditorAccess(): void {
+  if (!editor || !editorClient) return;
+  editor.render();
+  for (const button of rows.querySelectorAll<HTMLButtonElement>('[data-article-open]')) button.disabled = !editorClient.canOpen;
+}
+function lockHostEditor(message: string): void {
+  if (!auth || !hostStatus) return;
+  hostSessionGeneration++;
+  editor?.finishComposition();
+  auth.invalidate();
+  renderEditorAccess();
+  hostStatus.textContent = message;
+}
+function rejectHostSession(): void {
+  lockHostEditor('세션이 종료되었습니다. 넥사크로에서 다시 로그인하세요.');
+  if (window.parent !== window) window.parent.dispatchEvent(new Event('stempeed-session-expired'));
+}
+if (authRoot && auth) scope.add(mountAuth(authRoot, auth, renderEditorAccess).dispose);
+if (hostStatus && auth) {
+  scope.add(() => auth.dispose());
+  hostStatus.hidden = false;
+  const refreshSession = async (): Promise<void> => {
+    lockHostEditor('넥사크로 로그인 상태를 확인하고 있습니다.');
+    const requested = hostSessionGeneration;
+    try {
+      await auth.refresh();
+      if (scope.disposed || requested !== hostSessionGeneration) return;
+      hostStatus.textContent = auth.state.user
+        ? `${auth.state.user.id} 계정으로 편집할 수 있습니다.`
+        : '게시글을 편집하려면 넥사크로에서 로그인하세요.';
+    } catch {
+      if (scope.disposed || requested !== hostSessionGeneration) return;
+      hostStatus.textContent = '로그인 상태를 확인할 수 없습니다. 넥사크로에서 상태를 다시 확인하세요.';
+    }
+    renderEditorAccess();
+  };
+  listen(window.parent, 'stempeed-session-change', () => { void refreshSession(); });
+  listen(window.parent, 'stempeed-session-unavailable', () => {
+    lockHostEditor('편집이 중단되었습니다. 넥사크로에서 로그인 상태를 확인하세요.');
+  });
+  void refreshSession();
 }
 listen(window, 'pagehide', event => { if (!(event instanceof PageTransitionEvent) || !event.persisted) scope.dispose(); });
 render();

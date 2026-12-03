@@ -13,7 +13,7 @@ export async function chromeAuthCheck(url) {
 export async function chromeChecks(url, pathname, expressions) {
   const target = new URL(url);
   if (target.protocol !== 'http:' || target.hostname !== '127.0.0.1' || !target.port || target.username || target.password ||
-      !['/', '/tests/auth-live.html'].includes(pathname) || target.pathname !== pathname || target.search || target.hash) {
+      !['/', '/tests/auth-live.html', '/nexacro/index.html'].includes(pathname) || target.pathname !== pathname || target.search || target.hash) {
     throw new TypeError('Only the isolated loopback example is allowed');
   }
   const profile = await mkdtemp(join(tmpdir(), 'stempeed-auth-chrome-'));

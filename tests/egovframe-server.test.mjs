@@ -2,6 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, request as rawRequest } from 'node:http';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createEgovDevServer, backendOrigin } from '../scripts/serve-egovframe.mjs';
 import { BoardClient } from '../examples/egovframe/dist/board-client.js';
 import { boardQuery } from '../examples/egovframe/dist/board-contract.js';
@@ -62,6 +65,77 @@ test('only the public board-list document may be framed by the configured Nexacr
     assert.equal(page.status, status, path);
     assert.equal(page.headers.get('content-security-policy'), defaultPolicy, path);
   }
+});
+test('mounted Nexacro assets are bounded to the sample output and only its bootstrap needs SDK script permissions', async context => {
+  const scratch = await mkdtemp(join(tmpdir(), 'stempeed-wre-test-'));
+  context.after(() => rm(scratch, { recursive: true, force: true }));
+  const wre = join(scratch, 'wre');
+  const themeDir = join(wre, '_resource_', '_theme_', 'host');
+  await mkdir(themeDir, { recursive: true });
+  await writeFile(join(wre, 'index.html'), '<title>Synthetic WRE bootstrap</title>');
+  await writeFile(join(wre, 'environment.xml.js'), '// synthetic environment');
+  await writeFile(join(themeDir, 'theme_desktop_chrome.css'), 'body { color: black }');
+  await writeFile(join(wre, 'quickview.html'), 'unused generator output');
+  const other = join(scratch, 'other');
+  await mkdir(other);
+  await writeFile(join(other, 'Host.xfdl.js'), 'outside mounted directory');
+  await symlink(other, join(wre, 'Base'), 'junction');
+  const disabled = await start(createEgovDevServer(), context);
+  assert.equal((await fetch(disabled + '/nexacro/')).status, 404);
+  const base = await start(createEgovDevServer({ nexacroWreDir: wre }), context);
+  for (const path of ['/nexacro/', '/nexacro/index.html']) {
+    const result = await fetch(base + path);
+    assert.equal(result.status, 200);
+    assert.match(result.headers.get('content-type'), /^text\/html/);
+    assert.match(await result.text(), /Synthetic WRE bootstrap/);
+    const policy = result.headers.get('content-security-policy');
+    assert.match(policy, /script-src 'self' 'unsafe-inline' 'unsafe-eval';/);
+    assert.match(policy, /style-src 'self' 'unsafe-inline';/);
+    assert.match(policy, /frame-src 'self';/);
+    assert.match(policy, /frame-ancestors 'none'$/);
+  }
+  for (const [path, type] of [['environment.xml.js', 'text/javascript'], ['_resource_/_theme_/host/theme_desktop_chrome.css', 'text/css']]) {
+    const asset = await fetch(base + '/nexacro/' + path, { method: 'HEAD' });
+    assert.equal(asset.status, 200); assert.ok(asset.headers.get('content-type').startsWith(type));
+    assert.doesNotMatch(asset.headers.get('content-security-policy'), /unsafe-(?:inline|eval)/);
+    assert.equal(await asset.text(), '');
+  }
+  for (const path of ['/nexacro/quickview.html', '/nexacro/Base/Host.xfdl.js', '/nexacro/Run.zip']) {
+    assert.equal((await fetch(base + path)).status, 404, path);
+  }
+  assert.equal((await fetch(base + '/nexacro/', { method: 'POST' })).status, 405);
+  assert.throws(() => createEgovDevServer({ nexacroWreDir: join(wre, 'index.html') }), /directory/);
+});
+test('same-origin board-work requires a WRE, authentication, editor and backend; its login belongs to the host', async context => {
+  const wre = await mkdtemp(join(tmpdir(), 'stempeed-board-work-test-'));
+  context.after(() => rm(wre, { recursive: true, force: true }));
+  const options = { nexacroWreDir: wre, backend: 'http://127.0.0.1:8080', auth: true, editor: true };
+  for (const missing of ['nexacroWreDir', 'backend', 'auth', 'editor']) {
+    const disabled = await start(createEgovDevServer({ ...options, [missing]: undefined }), context);
+    assert.equal((await fetch(disabled + '/board-work')).status, 404, missing);
+  }
+  const base = await start(createEgovDevServer(options), context);
+  const work = await fetch(base + '/board-work');
+  assert.equal(work.status, 200);
+  assert.match(work.headers.get('content-security-policy'), /frame-ancestors 'self'$/);
+  assert.doesNotMatch(work.headers.get('content-security-policy'), /unsafe-(?:inline|eval)/);
+  const html = await work.text();
+  assert.match(html, /data-host-session="true"/);
+  assert.match(html, /data-article-editor="enabled"/);
+  assert.match(html, /id="article-editor"/);
+  assert.doesNotMatch(html, /id="authentication"/);
+  const home = await fetch(base + '/');
+  assert.match(home.headers.get('content-security-policy'), /frame-ancestors 'none'$/);
+  assert.doesNotMatch(home.headers.get('content-security-policy'), /unsafe-(?:inline|eval)/);
+  const homeHtml = await home.text();
+  assert.match(homeHtml, /id="authentication"/); assert.match(homeHtml, /id="article-editor"/);
+  assert.doesNotMatch(homeHtml, /data-host-session="true"/);
+  const list = await fetch(base + '/board-list');
+  assert.match(list.headers.get('content-security-policy'), /frame-ancestors 'self'$/);
+  assert.doesNotMatch(await list.text(), /data-host-session="true"|id="article-editor"/);
+  const api = await fetch(base + '/api/egov/auth/articles/BBS_TEST/12', { headers: { 'X-Stempeed-Request': '1' } });
+  assert.equal(api.status, 401);
+  assert.match(api.headers.get('content-security-policy'), /frame-ancestors 'none'$/);
 });
 test('fixture HTTP integration reaches only GET /board and strips authentication headers', async context => {
   let seen;

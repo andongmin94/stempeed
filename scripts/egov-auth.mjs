@@ -187,7 +187,11 @@ export function createAuthHandler({ backend, timeoutMs = 8000, ttlMs = 1800000, 
       if (!created) { reply(response, 503, { error: 'session_capacity' }); return; }
       ({ id, session } = created); setCookie(response, id, ttlMs);
     }
-    if (modifies && !equal(request.headers['x-stempeed-csrf'], session.csrf)) {
+    const csrf = request.headers['x-stempeed-csrf'];
+    if (article && request.method === 'GET' && csrf !== undefined && !equal(csrf, session.csrf)) {
+      reply(response, 401, { error: 'session_changed' }); return;
+    }
+    if (modifies && !equal(csrf, session.csrf)) {
       reply(response, 403, { error: 'csrf_rejected' }); return;
     }
     if (endpoint === 'logout') {

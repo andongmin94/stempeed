@@ -27,7 +27,8 @@ Windows에서 실제 HSQL과 Chrome으로 로그인 → 제목 검색 → 편집
 
 새로고침·탭 닫기에서 미저장 입력을 보호한다. Windows Chrome에서 기본 대화상자의 두 선택과 저장·폐기 후의 정상 이동을 검증했다.
 Nexacro 24 Desktop WRE에서는 폼 안에서 공개 목록을 열고 닫을 수 있다. Windows Chrome에서 검색·페이지 이동 후 닫으면 메모 값과 선택 범위가 유지되고 다시 클릭하지 않아도 이어 쓸 수 있었다. 새 탭의 로그인·편집 진입도 유지했다. [호스트 실행 안내](../integrations/nexacro24/README.md)
-G2의 다음 단위는 호스트와 게시판 간 인증 연동에 쓸 서버 계약을 정하고 세션 만료·로그아웃 때의 접근 처리를 검증하는 것이다. Windows 실물 한글 IME와 스크린리더 확인도 남았다.
+같은 개발 서버에서 WRE와 게시판을 기동하면 Nexacro 폼에서 로그인한 세션을 `/board-work`가 재확인한다. 작성자 저장·재조회와 로그아웃·절대 만료 뒤 저장 차단을 Java/HSQL에서 검증했다. 권한 및 범위는 [ADR-0006](decisions/0006-egovframe-auth-and-write-boundary.md)을 따른다.
+다음 작은 검증은 저장 중인 한글 초안의 조합·포커스 동작을 Windows 실물 IME에서 확인하는 것이다. 기관 SSO와 스크린리더 실증도 남았다.
 
 ## 제품 방향을 잃지 말 것
 G2는 특정 Nexacro 환경의 혼용/인증/해제/원복, G3는 재사용 가능한 Grid/Form과 KRDS/고밀도 테마다.

@@ -50,7 +50,7 @@ async function fixture(t, handleArticle = (_request, response) => sendJson(respo
     method: 'PATCH', headers: { ...headers, Origin: origin, 'Content-Type': 'application/json', 'If-Match': '"0"', ...overrides },
     body: typeof fields === 'string' ? fields : JSON.stringify(fields),
   });
-  return { origin, backend, calls, headers, get, patch };
+  return { origin, backend, calls, headers, previousCsrf: anonymousHeaders['X-Stempeed-CSRF'], get, patch };
 }
 
 test('article editing requires auth, editor and a configured backend on the normal page', async t => {
@@ -86,6 +86,22 @@ test('authenticated article bridge sends the vault cookie and projects the Java 
   }
   assert.equal(app.calls[1].headers['if-match'], '"0"');
   assert.deepEqual(JSON.parse(app.calls[1].body), fields);
+});
+
+test('article detail binds a supplied session token and supports direct authenticated reads', async t => {
+  const app = await fixture(t);
+  const stale = await app.get({ 'X-Stempeed-CSRF': app.previousCsrf });
+  assert.equal(stale.status, 401);
+  assert.deepEqual(await stale.json(), { error: 'session_changed' });
+  assert.equal(app.calls.length, 0);
+
+  const bound = await app.get();
+  assert.equal(bound.status, 200);
+  assert.deepEqual(await bound.json(), article);
+  const direct = await fetch(app.origin + path, { headers: { Cookie: app.headers.Cookie, 'X-Stempeed-Request': '1' } });
+  assert.equal(direct.status, 200);
+  assert.deepEqual(await direct.json(), article);
+  assert.deepEqual(app.calls.map(call => call.method), ['GET', 'GET']);
 });
 
 test('article method, session, CSRF and fixed resource boundaries precede upstream access', async t => {
@@ -160,4 +176,14 @@ test('logout cancels a pending article response and the old session cannot reope
   assert.equal((await pending).status, 504);
   assert.equal((await app.get()).status, 401);
   assert.equal(app.calls.length, 1);
+});
+
+test('an expired server session cannot save an article previously opened in the same browser', async t => {
+  const ttlMs = 60000;
+  const app = await fixture(t, undefined, { authOptions: { ttlMs } });
+  assert.equal((await app.get()).status, 200);
+  const expired = Date.now() + ttlMs;
+  t.mock.method(Date, 'now', () => expired);
+  assert.equal((await app.patch()).status, 401);
+  assert.deepEqual(app.calls.map(call => call.method), ['GET']);
 });

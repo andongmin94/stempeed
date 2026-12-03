@@ -183,10 +183,11 @@ export class ArticleEditor {
       return active?.userId === session.userId && active.csrf === session.csrf;
     };
     try {
-      const headers: Record<string, string> = { Accept: 'application/json', 'X-Stempeed-Request': '1' };
+      const headers: Record<string, string> = {
+        Accept: 'application/json', 'X-Stempeed-Request': '1', 'X-Stempeed-CSRF': session.csrf,
+      };
       let body: string | undefined;
       if (sent) {
-        headers['X-Stempeed-CSRF'] = session.csrf;
         headers['Content-Type'] = 'application/json';
         headers['If-Match'] = `"${sent.version}"`;
         body = JSON.stringify({ title: sent.title, body: sent.body });

@@ -65,6 +65,23 @@ test('dispose during password hashing never sends credentials', async () => {
   await client.refresh(); const pending = client.login('demo', 'p'); client.dispose();
   await assert.rejects(() => pending); assert.equal(calls, 1);
 });
+test('a host logout invalidates editor access even when an older session response arrives last', async () => {
+  let finish;
+  const late = new Promise(resolve => { finish = resolve; });
+  const replies = [response(member()), late, response(anonymous())];
+  const client = new AuthClient(async () => replies.shift());
+  await client.refresh();
+  assert.equal(client.editorSession.userId, 'demo');
+  const previous = assert.rejects(client.refresh(), AuthError);
+  client.invalidate();
+  assert.equal(client.editorSession, undefined);
+  await client.refresh();
+  finish(response(member()));
+  await previous;
+  assert.equal(client.state.status, 'anonymous');
+  assert.equal(client.editorSession, undefined);
+  client.dispose();
+});
 test('abort timeout clears metadata and failed logout is unknown, not falsely complete', async () => {
   let hang = false;
   const client = new AuthClient(async (_url, init) => {

@@ -1,16 +1,29 @@
 // SPDX-License-Identifier: Apache-2.0
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { realpathSync, statSync } from 'node:fs';
+import { readFile, realpath } from 'node:fs/promises';
+import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createAuthHandler } from './egov-auth.mjs';
 import { boardQuery, readBoardJson } from '../examples/egovframe/dist/board-contract.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const contentPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors ";
+// The v24 WRE bootstrap uses inline startup and dynamic script evaluation in the installed SDK.
+const wrePolicy = "default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+// Assets generated for the StempeedProbe desktop Chrome project by Nexacro SDK 24.0.0.600.
+const wreAssets = new Map([
+  ['index.html', 'text/html; charset=utf-8'],
+  ['_resource_/_theme_/host/theme_desktop_chrome.css', 'text/css; charset=utf-8'],
+  ['nexacrolib/resources/images/waitimage.gif', 'image/gif'],
+  ...['environment.xml.js', 'StempeedProbe.xadl.js', 'Base/Host.xfdl.js', '_resource_/_theme_/host/theme.desktop.map.js',
+    'nexacrolib/framework/Framework.js', 'nexacrolib/component/CompBase.js', 'nexacrolib/component/ComComp.js']
+    .map(file => [file, 'text/javascript; charset=utf-8']),
+]);
 const routes = new Map([
   ['/', ['examples/egovframe/index.html', 'text/html; charset=utf-8']],
   ['/board-list', ['examples/egovframe/board-list.html', 'text/html; charset=utf-8']],
+  ['/board-work', ['examples/egovframe/board-list.html', 'text/html; charset=utf-8']],
   ['/styles.css', ['examples/egovframe/styles.css', 'text/css; charset=utf-8']],
   ...['main', 'board-contract', 'board-client', 'auth-client', 'auth-view', 'editor-client', 'editor-view'].map(name => [
     `/examples/egovframe/dist/${name}.js`, [`examples/egovframe/dist/${name}.js`, 'text/javascript; charset=utf-8'],
@@ -47,9 +60,11 @@ function reply(response, status, error) {
 }
 
 /** Loopback development bridge for public board reads and explicitly enabled authenticated routes. */
-export function createEgovDevServer({ backend, nexacroHostOrigin, timeoutMs = 8000, auth = false, editor = false, authOptions = {}, authTests = false } = {}) {
+export function createEgovDevServer({ backend, nexacroHostOrigin, nexacroWreDir, timeoutMs = 8000, auth = false, editor = false, authOptions = {}, authTests = false } = {}) {
   const origin = backendOrigin(backend);
   const frameHost = backendOrigin(nexacroHostOrigin);
+  const wre = nexacroWreDir === undefined ? undefined : realpathSync(nexacroWreDir);
+  if (wre && !statSync(wre).isDirectory()) throw new TypeError('Nexacro WRE output must be a directory');
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120000) throw new RangeError('Invalid proxy timeout');
   const editing = Boolean(auth && editor && origin);
   const authentication = auth ? createAuthHandler({ ...authOptions, backend: origin, timeoutMs, editor: editing }) : undefined;
@@ -118,17 +133,45 @@ export function createEgovDevServer({ backend, nexacroHostOrigin, timeoutMs = 80
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       response.setHeader('Allow', 'GET, HEAD'); reply(response, 405, 'read_only'); return;
     }
+    if (wre && url.pathname.startsWith('/nexacro/')) {
+      const asset = url.pathname.slice('/nexacro/'.length) || 'index.html';
+      const type = wreAssets.get(asset);
+      if (!type) { reply(response, 404, 'not_found'); return; }
+      try {
+        const file = await realpath(resolve(wre, asset));
+        const fromRoot = relative(wre, file);
+        if (!fromRoot || isAbsolute(fromRoot) || fromRoot === '..' || fromRoot.startsWith('..' + sep)) {
+          reply(response, 404, 'not_found'); return;
+        }
+        const content = await readFile(file);
+        if (asset === 'index.html') response.setHeader('Content-Security-Policy', wrePolicy);
+        response.writeHead(200, { 'Content-Type': type });
+        response.end(request.method === 'HEAD' ? undefined : content);
+      } catch (error) {
+        if (error.code === 'ENOENT' || error.code === 'ENOTDIR') reply(response, 404, 'not_found');
+        else reply(response, 503, 'wre_unavailable');
+      }
+      return;
+    }
     const route = routes.get(url.pathname);
-    if (!route) { reply(response, 404, 'not_found'); return; }
+    const boardWork = url.pathname === '/board-work';
+    if (!route || (boardWork && !(wre && editing))) { reply(response, 404, 'not_found'); return; }
     try {
       const content = await readFile(resolve(root, route[0]));
-      if (frameHost && url.pathname === '/board-list') {
-        response.setHeader('Content-Security-Policy', contentPolicy + frameHost);
+      let body = content;
+      if (boardWork || url.pathname === '/') {
+        const articleEditor = await readFile(resolve(root, 'examples/egovframe/article-editor.html'), 'utf8');
+        body = content.toString('utf8').replace('<!-- article-editor -->', () => articleEditor);
+        if (editing) {
+          const main = boardWork ? '<main data-host-session="true" data-article-editor="enabled" ' : '<main data-article-editor="enabled" ';
+          body = body.replace('<main ', main);
+        }
+      }
+      if (boardWork) response.setHeader('Content-Security-Policy', contentPolicy + "'self'");
+      else if (url.pathname === '/board-list' && (frameHost || wre)) {
+        response.setHeader('Content-Security-Policy', contentPolicy + (frameHost ?? "'self'"));
       }
       response.writeHead(200, { 'Content-Type': route[1] });
-      const body = editing && url.pathname === '/'
-        ? content.toString('utf8').replace('<main ', '<main data-article-editor="enabled" ')
-        : content;
       response.end(request.method === 'HEAD' ? undefined : body);
     } catch { reply(response, 503, 'build_required'); }
   });
@@ -142,6 +185,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const server = createEgovDevServer({
     backend: process.env.STEMPEED_EGOV_BACKEND,
     nexacroHostOrigin: process.env.STEMPEED_NEXACRO_HOST_ORIGIN,
+    nexacroWreDir: process.env.STEMPEED_NEXACRO_WRE_DIR,
     auth: process.env.STEMPEED_EGOV_AUTH === '1',
     editor: process.env.STEMPEED_EGOV_EDITOR === '1',
   });

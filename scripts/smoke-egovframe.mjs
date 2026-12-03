@@ -5,11 +5,12 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createEgovDevServer, backendOrigin } from './serve-egovframe.mjs';
 import { authSmoke } from './smoke-egov-auth.mjs';
 import { chromeDump } from './chrome-check.mjs';
 import { chromeChecks } from './chrome-auth-check.mjs';
-import { exerciseArticleForm } from '../tests/browser/editor-live.mjs';
+import { exerciseArticleForm, exerciseHostSession } from '../tests/browser/editor-live.mjs';
 import { BoardClient } from '../examples/egovframe/dist/board-client.js';
 const pin = JSON.parse(await readFile(new URL('../integrations/egovframe/upstream.json', import.meta.url), 'utf8'));
 const datasetMode = process.env.STEMPEED_EGOV_DATASET;
@@ -35,7 +36,8 @@ for (let attempt = 0; attempt < 90; attempt++) {
   await new Promise(resolve => setTimeout(resolve, 1000));
 }
 assert.equal(ready, true, 'Pinned backend health did not report UP');
-const server = createEgovDevServer({ backend, auth: true, authTests: true, editor });
+const nexacroWreDir = editor ? fileURLToPath(new URL('../tests/fixtures/session-host/', import.meta.url)) : undefined;
+const server = createEgovDevServer({ backend, auth: true, authTests: true, editor, nexacroWreDir });
 await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
 const origin = `http://127.0.0.1:${server.address().port}`;
 const client = new BoardClient((url, init) => fetch(new URL(url, origin), init));
@@ -75,6 +77,7 @@ try {
   }
   const authentication = await authSmoke(origin, process.env.STEMPEED_BROWSER_CHECK === '1');
   let articleEditing;
+  let sharedSession;
   if (editor) {
     const list = await chromeDump(origin + '/board-list');
     assert.match(list.html, /<main[^>]*data-state="ready"/);
@@ -84,10 +87,14 @@ try {
     assert.ok(run.pass, `Article browser workflow stopped at ${run.stage}`);
     articleEditing = { persistedAfterReload: true, editsDuringSavePreserved: true,
       staleSaveRejected: true, otherAccountDenied: true, browser: run.version, browserChecks: run.checks };
+    const host = await chromeChecks(origin + '/nexacro/index.html', '/nexacro/index.html', [`(${exerciseHostSession})()`]);
+    assert.ok(host.pass, `Shared session browser workflow stopped at ${host.stage}`);
+    sharedSession = { host: 'HTML test fixture', browser: host.version, browserChecks: host.checks };
   }
   const report = {
     authentication,
     articleEditing,
+    sharedSession,
     readOnlyBoardDocument: editor ? 'pass' : 'not run',
     sourceCommit: pin.commit, backendVersion: pin.version, node: process.version,
     datasetMode, initialRowCount: count, publicList: 'pass',
