@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { createServer } from 'node:http';
+import { isMain } from './is-main.mjs';
 import { realpathSync, statSync } from 'node:fs';
 import { readFile, realpath } from 'node:fs/promises';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
@@ -210,7 +211,7 @@ export function createEgovDevServer({ backend, nexacroHostOrigin, nexacroWreDir,
   server.on('close', () => authentication?.close());
   return server;
 }
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta)) {
   const port = Number(process.env.PORT ?? 4174);
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new RangeError('PORT must be 1024..65535');
   const server = createEgovDevServer({

@@ -1,7 +1,25 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { mkdtemp, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
 import { createDevServer } from '../scripts/serve.mjs';
+
+test('the release launcher recognizes its entry module through the active directory link', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'stempeed-entry-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const release = join(dir, 'release');
+  const active = join(dir, 'current');
+  await mkdir(release);
+  await symlink(release, active, process.platform === 'win32' ? 'junction' : 'dir');
+  const helper = new URL('../scripts/is-main.mjs', import.meta.url);
+  await writeFile(join(release, 'probe.mjs'), `import { isMain } from ${JSON.stringify(helper.href)}; console.log(isMain(import.meta), isMain({url: import.meta.url}));`);
+  const { stdout } = await promisify(execFile)(process.execPath, [join(active, 'probe.mjs')]);
+  assert.equal(stdout.trim(), 'true true');
+});
 
 test('development server serves only the allowlist and refuses writes', async context => {
   const server = createDevServer();

@@ -16,7 +16,7 @@ const messages: Record<Exclude<AssignmentsOutcome, 'disposed'>, string> = {
   forbidden: '업무 배정표를 변경할 권한이 없습니다.',
   not_found: '서버에서 해당 업무를 찾지 못했습니다.',
   conflict: '서버 버전이 바뀌었습니다. 다시 조회한 뒤 변경을 검토하세요.',
-  uncertain: '저장 결과를 확인하지 못했습니다. 다시 저장하기 전에 조회하세요.',
+  uncertain: '서버 응답을 확인하지 못했습니다. 저장하기 전에 다시 조회하세요.',
   refresh_required: '저장하기 전에 서버 값을 다시 조회하세요.',
   reconcile: '서버 값이 달라졌습니다. 아래 값과 현재 변경을 비교하세요.',
 };
