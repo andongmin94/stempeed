@@ -29,7 +29,9 @@ rmSync(archive);
 for (const file of [
   'src/main/java/egovframework/stempeed/editor/StempeedArticleEditor.java',
   'src/main/java/egovframework/stempeed/editor/StempeedArticleStore.java',
+  'src/main/java/egovframework/stempeed/editor/StempeedAssignments.java',
   'src/test/java/egovframework/stempeed/editor/StempeedArticleEditorTest.java',
+  'src/test/java/egovframework/stempeed/editor/StempeedAssignmentsTest.java',
 ]) {
   const targetFile = join(destination, file);
   mkdirSync(dirname(targetFile), { recursive: true });
@@ -38,4 +40,8 @@ for (const file of [
 const testResources = join(destination, 'src/test/resources');
 mkdirSync(testResources, { recursive: true });
 copyFileSync(join(editor, 'migration.sql'), join(testResources, 'stempeed-article-editor-migration.sql'), constants.COPYFILE_EXCL);
+copyFileSync(fileURLToPath(new URL('../../../tests/fixtures/egovframe-assignment-seed.sql', import.meta.url)),
+  join(testResources, 'stempeed-assignment-seed.sql'), constants.COPYFILE_EXCL);
+copyFileSync(fileURLToPath(new URL('../../../tests/fixtures/egovframe-assignment-load-seed.sql', import.meta.url)),
+  join(testResources, 'stempeed-assignment-load-seed.sql'), constants.COPYFILE_EXCL);
 console.log(destination);

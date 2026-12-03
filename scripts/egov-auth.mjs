@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Loopback development adapter, NOT a production identity/session service.
 import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { parseAssignmentRows } from '../examples/egovframe/dist/assignments-client.js';
 
 const cookieName = 'stempeed_dev_session';
 const random = () => randomBytes(32).toString('hex');
+const maxAssignmentBytes = 1024 * 1024;
 const equal = (a, b) => typeof a === 'string' && /^[a-f0-9]{64}$/.test(a) && a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 function reply(response, status, data) {
   if (response.destroyed) return;
@@ -19,7 +21,7 @@ function sessionId(request) {
 function setCookie(response, id, ttlMs) {
   response.setHeader('Set-Cookie', `${cookieName}=${id}; Path=/api/egov/auth; HttpOnly; SameSite=Strict; Max-Age=${Math.ceil(ttlMs / 1000)}`);
 }
-async function jsonResponse(response) {
+async function jsonResponse(response, limit = 65536) {
   if (!/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type') ?? '')) throw new Error('invalid_response');
   const reader = response.body?.getReader();
   if (!reader) throw new Error('invalid_response');
@@ -29,7 +31,7 @@ async function jsonResponse(response) {
       const { value, done } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > 65536) { await reader.cancel(); throw new Error('invalid_response'); }
+      if (size > limit) { await reader.cancel(); throw new Error('invalid_response'); }
       chunks.push(value);
     }
   } finally { reader.releaseLock(); }
@@ -86,22 +88,25 @@ async function readLogin(request, signal) {
 
 function clearToken(session) {
   session.token = undefined;
-  session.articleAccess?.abort();
-  session.articleAccess = undefined;
+  session.editorAccess?.abort();
+  session.editorAccess = undefined;
 }
 
-async function handleArticle(request, response, boardId, articleId, session, backend, timeoutMs) {
+async function handleEditorResource(request, response, article, session, backend, timeoutMs) {
+  const resource = article ? 'article' : 'assignments';
+  const upstream = article ? `/stempeed/articles/${article.boardId}/${article.articleId}` : '/stempeed/assignments';
   if (!session.token) { reply(response, 401, { error: 'not_authenticated' }); return; }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), Math.min(timeoutMs, session.expires - Date.now()));
   const disconnect = () => { if (!response.writableEnded) controller.abort(); };
   response.once('close', disconnect);
-  const signal = AbortSignal.any([controller.signal, session.articleAccess.signal]);
+  const signal = AbortSignal.any([controller.signal, session.editorAccess.signal]);
   const headers = { Accept: 'application/json', Cookie: `ACCESS_TOKEN=${session.token}` };
   const patch = request.method === 'PATCH';
   try {
     let body;
-    if (patch) {
+    let changes;
+    if (patch && article) {
       const match = request.headers['if-match'];
       if (match === undefined) { reply(response, 428, { error: 'version_required' }); return; }
       if (!/^"(?:0|[1-9]\d*)"$/.test(match)) { reply(response, 400, { error: 'invalid_version' }); return; }
@@ -114,8 +119,15 @@ async function handleArticle(request, response, boardId, articleId, session, bac
       headers['Content-Type'] = 'application/json';
       headers['If-Match'] = match;
       body = JSON.stringify({ title: fields.title, body: fields.body });
+    } else if (patch) {
+      const input = await readRequestJson(request, signal, maxAssignmentBytes);
+      changes = input && typeof input === 'object' && Object.keys(input).length === 1
+        ? parseAssignmentRows(input.changes) : undefined;
+      if (!changes?.length) throw new Error('invalid_body');
+      headers['Content-Type'] = 'application/json';
+      body = JSON.stringify({ changes });
     }
-    const result = await fetch(`${backend}/stempeed/articles/${boardId}/${articleId}`, {
+    const result = await fetch(backend + upstream, {
       method: request.method, headers, body, signal, redirect: 'error', credentials: 'omit', cache: 'no-store',
     });
     if (result.status !== 200) {
@@ -123,9 +135,24 @@ async function handleArticle(request, response, boardId, articleId, session, bac
       signal.throwIfAborted();
       if (result.status < 400) throw new Error('invalid_response');
       if (result.status === 401) clearToken(session);
-      reply(response, result.status, { error: result.status >= 500 ? 'article_unavailable' : 'article_rejected' }); return;
+      reply(response, result.status, { error: result.status >= 500 ? `${resource}_unavailable` : `${resource}_rejected` }); return;
     }
-    const data = await jsonResponse(result);
+    const data = await jsonResponse(result, article ? undefined : maxAssignmentBytes);
+    if (!article) {
+      const rows = Object.keys(data).length === 1 ? parseAssignmentRows(data.rows) : undefined;
+      if (!rows) throw new Error('invalid_response');
+      if (changes) {
+        const sent = new Map(changes.map(row => [row.id, row]));
+        if (rows.length !== sent.size || rows.some(row => {
+          const requested = sent.get(row.id);
+          return !requested || row.taskName !== requested.taskName || row.estimatedHours !== requested.estimatedHours ||
+            BigInt(row.version) !== BigInt(requested.version) + 1n;
+        })) throw new Error('invalid_response');
+      }
+      signal.throwIfAborted();
+      reply(response, 200, { rows }); return;
+    }
+    const { boardId, articleId } = article;
     if (data.boardId !== boardId || data.articleId !== articleId || typeof data.title !== 'string' ||
         typeof data.body !== 'string' || typeof data.version !== 'string' || !/^(?:0|[1-9]\d*)$/.test(data.version)) {
       throw new Error('invalid_response');
@@ -135,7 +162,7 @@ async function handleArticle(request, response, boardId, articleId, session, bac
     reply(response, 200, { boardId, articleId, title: data.title, body: data.body, version: data.version });
   } catch (error) {
     const status = signal.aborted ? 504 : error.message === 'invalid_body' ? 400 : 502;
-    reply(response, status, { error: status === 400 ? 'invalid_article' : 'article_unavailable' });
+    reply(response, status, { error: status === 400 ? `invalid_${resource}` : `${resource}_unavailable` });
   } finally {
     clearTimeout(timer);
     response.removeListener('close', disconnect);
@@ -164,11 +191,12 @@ export function createAuthHandler({ backend, timeoutMs = 8000, ttlMs = 1800000, 
     const path = url.pathname;
     const endpoint = path.slice('/api/egov/auth/'.length);
     const article = editor && /^articles\/([A-Za-z0-9_-]{1,64})\/([1-9]\d*)$/.exec(endpoint);
-    if ((!article && !['session', 'login', 'logout'].includes(endpoint)) ||
+    const assignments = editor && endpoint === 'assignments';
+    if ((!article && !assignments && !['session', 'login', 'logout'].includes(endpoint)) ||
         (article && !Number.isSafeInteger(Number(article[2]))) || url.search) {
       reply(response, 404, { error: 'not_found' }); return;
     }
-    const methods = article ? ['GET', 'PATCH'] : [endpoint === 'session' ? 'GET' : 'POST'];
+    const methods = article || assignments ? ['GET', 'PATCH'] : [endpoint === 'session' ? 'GET' : 'POST'];
     if (!methods.includes(request.method)) {
       response.setHeader('Allow', methods.join(', ')); reply(response, 405, { error: 'method_rejected' }); return;
     }
@@ -188,7 +216,7 @@ export function createAuthHandler({ backend, timeoutMs = 8000, ttlMs = 1800000, 
       ({ id, session } = created); setCookie(response, id, ttlMs);
     }
     const csrf = request.headers['x-stempeed-csrf'];
-    if (article && request.method === 'GET' && csrf !== undefined && !equal(csrf, session.csrf)) {
+    if (!modifies && (assignments || (article && csrf !== undefined)) && !equal(csrf, session.csrf)) {
       reply(response, 401, { error: 'session_changed' }); return;
     }
     if (modifies && !equal(csrf, session.csrf)) {
@@ -200,8 +228,9 @@ export function createAuthHandler({ backend, timeoutMs = 8000, ttlMs = 1800000, 
       remove(id); setCookie(response, '', 0); reply(response, 200, { authenticated: false }); return;
     }
     if (session.controller) { reply(response, 409, { error: 'auth_busy' }); return; }
-    if (article) {
-      await handleArticle(request, response, article[1], Number(article[2]), session, backend, timeoutMs);
+    if (article || assignments) {
+      const reference = article ? { boardId: article[1], articleId: Number(article[2]) } : undefined;
+      await handleEditorResource(request, response, reference, session, backend, timeoutMs);
       return;
     }
     if (endpoint === 'session' && !session.token) {
@@ -240,7 +269,7 @@ export function createAuthHandler({ backend, timeoutMs = 8000, ttlMs = 1800000, 
         const token = tokenOf(result.headers);
         if (!current()) throw new Error('session_changed');
         session.token = token;
-        session.articleAccess = new AbortController();
+        session.editorAccess = new AbortController();
       }
       const result = await upstream('/auth/me', { headers: { Cookie: `ACCESS_TOKEN=${session.token}` } });
       const data = await jsonResponse(result);
