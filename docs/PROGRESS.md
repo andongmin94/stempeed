@@ -14,8 +14,12 @@ upstream JWT는 서버 메모리에만 두며 CSRF·Origin·세션 회전/절대
 기존 공개 조회는 계속 익명이다. 로그인 성공이 보호 업무 API나 운영 인증 완료를 뜻하지 않는다.
 별도 Java 확장에서 원작성자와 관리자가 한 건의 제목·본문을 조건부 PATCH로 저장한다. 다른 편집자가 먼저 저장하면 서버 버전과 로컬 초안을 비교할 수 있다.
 저장 중 추가 입력은 미저장 상태로 남는다. 기본 샘플은 읽기 전용 연결을 사용한다. 기존 PUT을 직접 호출하는 클라이언트에는 버전 조건이 없다.
+제목·본문에 미저장 입력이 있거나 저장 응답을 기다리는 동안 새로고침과 탭 닫기에서 브라우저의 이탈 확인을 사용한다. 저장 완료나 초안 폐기 후에는 바로 나갈 수 있다.
 
 ## 검증
+2026-12-03 이탈 확인 변경에서 Windows `npm run check` 224/224개와 아래 실제 Java/HSQL 브라우저 명령이 통과했다. Chrome 159에서 인증 16개·편집 36개 항목을 확인했다.
+Windows Chrome 158.0.8127.91 헤드리스에서 실제 입력 후 브라우저 기본 대화상자를 조작했다. 새로고침과 탭 닫기에서 머무르기를 누르면 초안이 남고, 나가기를 누르면 이동했다. 폐기·저장 후에는 대화상자가 뜨지 않았으며 저장한 값을 다시 조회했다.
+
 2026-12-03 게시글 편집본에서 Windows Node 26.13.0 `npm run check`는 224/224개, `node scripts/smoke-browser.mjs`는 실제 URL Workbench 31/31개를 통과했다.
 Java 17·HSQL로 `mvn -B -ntp -Dtest=StempeedArticleEditorTest package`의 테스트 6개를 통과했다. Windows에서 Maven 다운로드 파일의 일시적 잠금이 풀린 뒤
 `mvn -B -ntp jar:jar spring-boot:repackage`로 같은 컴파일 결과를 패키징했다.
@@ -38,7 +42,7 @@ Linux Node22.16.0/npm10.9.2/사전 설치 TypeScript5.8.3 사용. 오프라인 n
 자세한 실행 범위는 `verification/G1b-auth.md`, 조회 기록은 `verification/G1a-egovframe.md`다.
 
 ## 아직 없는 것
-다중 행 저장, 미저장 초안의 브라우저 이탈 확인,
+다중 행 저장,
 범용 Transaction/Grid/Form, Nexacro 실제 호스트/원복, KRDS 테마/준수, IDE·Excel·리포트·MCP,
 운영 인증/SSO·폐쇄망 재현 빌드·지원 체계·LTS·인증/공식 채택.
 실물 Windows 한글 IME·스크린리더도 별도 미검증이다.

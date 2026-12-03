@@ -17,8 +17,16 @@ export async function exerciseArticleForm(reloaded) {
     field.value = value;
     field.dispatchEvent(new Event('input', { bubbles: true }));
   }
+  function expectLeaveGuard(step, expected) {
+    stage = step;
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    if (event.defaultPrevented !== expected) throw new Error(stage);
+    checks++;
+  }
   try {
     const seededTitle = 'STEMPEED-CI-게시글-12';
+    const seededBody = 'Synthetic integration-test post; no real user data.';
     const savedTitle = '스템피드 통합검사 저장된 제목';
     const savedBody = '실제 HSQL에 저장한 본문';
     const laterBody = '응답 전에 입력한 다음 본문';
@@ -41,6 +49,7 @@ export async function exerciseArticleForm(reloaded) {
     stage = 'open_detail';
     find(rowButton).click();
     await wait(() => find('#article-title').value === expected && !find('#article-body').disabled);
+    expectLeaveGuard('clean_article_allows_leave', false);
     if (reloaded) {
       stage = 'persisted_fields';
       await wait(() => find('#article-body').value === savedBody);
@@ -60,11 +69,13 @@ export async function exerciseArticleForm(reloaded) {
       input('#article-body', laterBody);
       find('#article-save').click();
       await wait(() => find('#article-editor').dataset.editorState === 'conflict' && find('#article-body').value === laterBody);
+      expectLeaveGuard('conflicting_draft_blocks_leave', true);
       find('#article-refresh').click();
       await wait(() => find('#article-editor').dataset.editorState === 'reconcile' &&
         find('#article-server-body').textContent === otherBody && find('#article-body').value === laterBody);
       find('#article-discard').click();
       await wait(() => find('#article-body').value === otherBody);
+      expectLeaveGuard('discard_conflict_allows_leave', false);
       stage = 'other_account';
       find('#authentication [data-logout]').click();
       await wait(() => find('#authentication').dataset.authState === 'anonymous');
@@ -78,16 +89,42 @@ export async function exerciseArticleForm(reloaded) {
       await wait(() => find('#article-editor').dataset.editorState === 'forbidden' && find('#article-body').value === '');
     } else {
       stage = 'verify_seed';
-      await wait(() => find('#article-body').value === 'Synthetic integration-test post; no real user data.');
-      stage = 'edit_and_save';
+      await wait(() => find('#article-body').value === seededBody);
+      const title = find('#article-title');
+      title.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+      expectLeaveGuard('unchanged_composition_allows_leave', false);
+      input('#article-title', '조합 중인 제목');
+      expectLeaveGuard('changed_composition_blocks_leave', true);
+      title.value = seededTitle;
+      title.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+      expectLeaveGuard('canceled_composition_allows_leave', false);
+
       input('#article-title', savedTitle);
+      expectLeaveGuard('edited_title_blocks_leave', true);
+      await wait(() => !find('#article-save').disabled);
+      find('#article-save').click();
+      input('#article-title', seededTitle);
+      stage = 'pending_without_local_delta';
+      if (find('#article-editor').getAttribute('aria-busy') !== 'true' || find('#article-draft').textContent) throw new Error(stage);
+      expectLeaveGuard('pending_save_blocks_leave', true);
+      input('#article-title', savedTitle);
+      stage = 'clean_save';
+      await wait(() => find('#article-editor').dataset.editorState === 'saved' && find('#article-save').disabled);
+      expectLeaveGuard('successful_clean_save_allows_leave', false);
+
       input('#article-body', savedBody);
       await wait(() => !find('#article-save').disabled);
       find('#article-save').click();
       input('#article-body', laterBody);
+      expectLeaveGuard('edit_during_save_blocks_leave', true);
       stage = 'newer_input';
       await wait(() => find('#article-editor').dataset.editorState === 'saved' &&
         find('#article-body').value === laterBody && !find('#article-save').disabled);
+      expectLeaveGuard('newer_draft_after_save_blocks_leave', true);
+      find('#article-discard').click();
+      stage = 'discard_newer_input';
+      await wait(() => find('#article-body').value === savedBody && find('#article-save').disabled);
+      expectLeaveGuard('discard_newer_draft_allows_reload', false);
     }
     return { pass: true, checks, stage: 'complete' };
   } catch {

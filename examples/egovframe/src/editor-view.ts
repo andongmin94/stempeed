@@ -50,6 +50,8 @@ export function mountEditor(root: HTMLElement, client: ArticleEditor): {
   const remoteBody = get('#article-server-body');
   const remoteVersion = get('#article-server-version');
   const composing = new Set<EventTarget>();
+  const confirmLeave = (event: BeforeUnloadEvent): void => event.preventDefault();
+  scope.add(() => window.removeEventListener('beforeunload', confirmLeave));
 
   function render(): void {
     const article = client.visible ? client.article : undefined;
@@ -60,6 +62,10 @@ export function mountEditor(root: HTMLElement, client: ArticleEditor): {
     const summary = client.dirty ? '미저장 초안이 있습니다.' : client.canOpen ? '' : '로그인 후 편집할 수 있습니다.';
     if (draft.textContent !== summary) draft.textContent = summary;
     if (!article) composing.clear();
+    const compositionChanged = (composing.has(title) && title.value !== article?.title) ||
+      (composing.has(body) && body.value !== article?.body);
+    if (client.dirty || client.saving || compositionChanged) window.addEventListener('beforeunload', confirmLeave);
+    else window.removeEventListener('beforeunload', confirmLeave);
     if (!composing.has(title) && title.value !== (article?.title ?? '')) title.value = article?.title ?? '';
     if (!composing.has(body) && body.value !== (article?.body ?? '')) body.value = article?.body ?? '';
     title.disabled = body.disabled = !client.canEdit;

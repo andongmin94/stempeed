@@ -56,6 +56,7 @@ export class ArticleEditor {
   get baseline(): EditableArticle | undefined { return this.#dataset.getChanges().updated[0]?.original ?? this.article; }
   get dirty(): boolean { return this.#dataset.dirty || this.#unconfirmed !== undefined; }
   get busy(): boolean { return this.#active !== undefined; }
+  get saving(): boolean { return this.#active?.action === 'save'; }
   get canOpen(): boolean { return !this.#disposed && this.session() !== undefined; }
   get visible(): boolean { return this.#owner !== undefined && this.session()?.userId === this.#owner; }
   get canEdit(): boolean { return this.visible && this.#active?.action !== 'open'; }
