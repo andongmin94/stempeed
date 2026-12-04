@@ -11,7 +11,7 @@ export type ColumnDefinition =
 export type ColumnDefinitions = Readonly<Record<string, ColumnDefinition>>;
 type ColumnValue<C extends ColumnDefinition> =
   (C extends { type: 'string' } ? string : C extends { type: 'number' } ? number : boolean) |
-  (C extends { nullable: true } ? null : never);
+  (C extends { nullable?: infer N } ? true extends N ? null : never : never);
 type SchemaValues<C extends ColumnDefinitions> = { -readonly [K in keyof C]: ColumnValue<C[K]> };
 export type InferSchema<S> = S extends Schema<infer T> ? T : never;
 export type ValidationCode = 'expected_array' | 'invalid_record' | 'invalid_property' |
@@ -36,10 +36,18 @@ export class DatasetValidationError extends TypeError {
 }
 
 const reserved = new Set(['__proto__', 'constructor', 'prototype']);
+/** The intrinsic Object prototype belongs to the realm that created the row. */
+export function isPlainRecord(input: unknown): input is object {
+  if (input === null || typeof input !== 'object') return false;
+  const prototype: object | null = Object.getPrototypeOf(input);
+  if (prototype === null || prototype === Object.prototype) return true;
+  if (Object.getPrototypeOf(prototype) !== null) return false;
+  const constructor: unknown = Object.getOwnPropertyDescriptor(prototype, 'constructor')?.value;
+  return typeof constructor === 'function' && constructor.prototype === prototype &&
+    Function.prototype.toString.call(constructor) === Function.prototype.toString.call(Object);
+}
 function properties(input: unknown): Map<PropertyKey, PropertyDescriptor> | undefined {
-  if (input === null || typeof input !== 'object') return undefined;
-  const prototype: unknown = Object.getPrototypeOf(input);
-  if (prototype !== Object.prototype && prototype !== null) return undefined;
+  if (!isPlainRecord(input)) return undefined;
   const result = new Map<PropertyKey, PropertyDescriptor>();
   for (const key of Reflect.ownKeys(input)) {
     const descriptor = Object.getOwnPropertyDescriptor(input, key);

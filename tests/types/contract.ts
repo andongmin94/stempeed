@@ -47,3 +47,14 @@ memberSchema.parse({ age: 1 }).age = 2;
 memberSchema.parseRows([]).push(member);
 // @ts-expect-error update remains a typed API; unknown input must be parsed
 members.update('r1', external);
+
+declare const nullable: boolean;
+const dynamic = defineSchema({ amount: { type: 'number', nullable } });
+const amount = dynamic.parse({ amount: nullable ? null : 2 }).amount;
+// @ts-expect-error A runtime nullable flag requires narrowing before arithmetic.
+amount.toFixed(2);
+if (amount !== null) amount.toFixed(2);
+const conditional = defineSchema({ amount: nullable ? { type: 'number', nullable: true } : { type: 'number' } });
+// @ts-expect-error A union with a nullable branch can also return null.
+conditional.parse({ amount: 2 }).amount.toFixed(2);
+memberSchema.parse({ age: 2 }).age.toFixed(2);

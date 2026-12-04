@@ -122,6 +122,18 @@ export function runWorkbenchChecks() {
     const button = f.find('#add'); const before = snap(f.dataset); f.dispose(); input(focused, '늦은 입력'); key(focused, 'Enter'); button.click();
     equal(snap(f.dataset), before, 'disposed events do not write');
   });
+  test('deletion feedback reflects whether the current row has an accepted baseline', f => {
+    f.find('#add').click();
+    f.find('#rows tr:last-child button').click();
+    equal(f.find('#feedback').textContent, '새 행 추가를 취소했습니다.', 'new row removed');
+    equal(f.find('#reject').disabled, true, 'nothing to restore');
+    f.find('#add').click();
+    f.find('#accept').click();
+    f.find('#rows tr:last-child button').click();
+    assert(f.find('#feedback').textContent.includes('변경 취소로 복구'), 'accepted row is recoverable');
+    f.find('#reject').click();
+    equal(f.dataset.size, 4, 'accepted row restored');
+  });
   test('composition protects draft, keys and toolbar actions', f => {
     const name = f.name(); name.focus(); composition(name, 'compositionstart'); input(name, 'ㅎ', true);
     equal(key(name, 'Enter', { isComposing: true }).defaultPrevented, false, 'IME Enter');

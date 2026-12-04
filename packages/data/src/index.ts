@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { Schema } from './schema.js';
+import { Schema, isPlainRecord } from './schema.js';
 import type { CellValue } from './schema.js';
 export { defineSchema, DatasetValidationError } from './schema.js';
 export type { CellValue, ColumnDefinition, ColumnDefinitions, InferSchema, Schema, ValidationCode, ValidationIssue } from './schema.js';
@@ -28,9 +28,7 @@ export class DatasetNotificationError extends AggregateError {
 }
 
 function copy<T extends object>(input: T): Readonly<T> {
-  if (input === null || typeof input !== 'object') throw new TypeError('Row must be a plain record');
-  const prototype: unknown = Object.getPrototypeOf(input);
-  if (prototype !== Object.prototype && prototype !== null) throw new TypeError('Row must be a plain record');
+  if (!isPlainRecord(input)) throw new TypeError('Row must be a plain record');
   for (const key of Reflect.ownKeys(input)) {
     if (typeof key !== 'string' || ['__proto__', 'constructor', 'prototype'].includes(key)) {
       throw new TypeError('Unsupported column name');

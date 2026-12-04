@@ -146,9 +146,10 @@ export function mountWorkbench(root: HTMLElement): { readonly dataset: Dataset<M
     remove.type = 'button'; remove.textContent = '삭제';
     listen(owner, remove, 'click', () => run(() => {
       if (composing()) return;
+      const inserted = dataset.get(record.id).state === 'inserted';
       dataset.remove(record.id);
       add.focus();
-      announce('행을 삭제했습니다. 변경 취소로 복구할 수 있습니다.');
+      announce(inserted ? '새 행 추가를 취소했습니다.' : '행을 삭제했습니다. 변경 취소로 복구할 수 있습니다.');
     }));
     action.append(remove); row.append(state, action); body.append(row);
     return { row, code, fields: rowFields, state, remove, release };

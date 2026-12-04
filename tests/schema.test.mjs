@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { runInNewContext } from 'node:vm';
 import { Dataset, defineSchema, DatasetValidationError, DatasetNotificationError } from '../packages/data/dist/index.js';
 
 const schema = defineSchema({
@@ -11,6 +12,18 @@ const schema = defineSchema({
 });
 const row = () => ({ name: '가상 A', count: 1, active: true, note: null });
 const setup = () => new Dataset([row()], { schema });
+test('plain rows and definitions from another realm keep the same property restrictions', () => {
+  const { columns, row, instance } = runInNewContext("({ columns: { name: { type: 'string' } }, row: { name: 'frame' }, instance: new (class {})() })");
+  const foreignSchema = defineSchema(columns);
+  assert.deepEqual(foreignSchema.parse(row), { name: 'frame' });
+  assert.deepEqual(new Dataset([row]).rows[0].values, { name: 'frame' });
+  const fakePrototype = Object.create(null);
+  Object.defineProperty(fakePrototype, 'constructor', { get() { assert.fail('accessor called'); } });
+  for (const invalid of [instance, Object.create(fakePrototype)]) {
+    assert.throws(() => foreignSchema.parse(invalid), DatasetValidationError);
+    assert.throws(() => new Dataset([invalid]), TypeError);
+  }
+});
 const snapshot = ds => ({ rows: ds.rows, changes: ds.getChanges(), revision: ds.revision, dirty: ds.dirty });
 function invalid(fn, code, column, rowIndex) {
   assert.throws(fn, error => {

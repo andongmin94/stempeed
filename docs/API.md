@@ -8,6 +8,7 @@
 제네릭만으로 런타임 서버 데이터를 검증하지 않는다. 선택적 열 스키마는 아래 `defineSchema` 계약을 따른다.
 정밀 소수 금액·날짜 형식·업무 규칙 검증은 아직 지원하지 않는다.
 행은 평범한 객체 또는 null-prototype 객체의 열거 가능한 자체 데이터 프로퍼티여야 한다.
+같은 출처의 iframe에서 만든 일반 행도 Dataset과 스키마에서 사용할 수 있다.
 접근자·심벌·프로토타입 관련 예약 키는 허용하지 않는다.
 
 ```ts
@@ -79,6 +80,7 @@ members.update(members.rows[0]!.id, schema.parsePatch({ active: false }));
 
 `defineSchema(columns)`는 정의를 복사·검사한 `Schema<T>`를 반환한다.
 `InferSchema<typeof schema>`로 행 타입을 얻는다. 기본값의 리터럴이 열 타입을 좁히지는 않는다.
+`nullable`에 실행 중 결정되는 `boolean`을 전달하면 추론한 열 타입에는 `null`이 포함된다.
 `Schema`는 공개 진입점에서 타입으로만 내보낸다. 생성에는 `defineSchema`를 사용한다.
 기존 `new Dataset<T>(rows)`는 그대로 동작하며 자동으로 열 스키마를 추측하지 않는다.
 두 번째 인수 `{ schema }`를 제공하면 생성·추가·수정·전체 교체 경계에서 같은 스키마를 적용한다.
