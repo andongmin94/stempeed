@@ -152,6 +152,7 @@ test('fixture HTTP integration reaches only GET /board and strips authentication
   const base = await start(createEgovDevServer({ backend: upstream }), context);
   const res = await fetch(base + api, { headers: { Cookie: 'fake=credential', Authorization: 'Bearer fake', 'X-Forwarded-Host': 'evil.test' } });
   assert.equal(res.status, 200); assert.equal(seen.method, 'GET'); assert.ok(seen.url.startsWith('/board?'));
+  assert.equal(seen.headers['x-stempeed-board-text'], 'exact');
   assert.equal(seen.headers.cookie, undefined); assert.equal(seen.headers.authorization, undefined); assert.equal(seen.headers['x-forwarded-host'], undefined);
   const client = new BoardClient((url, init) => fetch(new URL(url, base), init));
   assert.equal((await client.load(search())).status, 'ok'); assert.equal(client.dataset.size, 1);

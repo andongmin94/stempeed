@@ -7,6 +7,7 @@
   "reviewed": "2026-11-30",
   "license": "Apache-2.0",
   "endpoint": "GET /board",
+  "exactText": "The prepared server also serves the official board query with literal search text and a standard JSON response for the BFF's X-Stempeed-Board-Text: exact header. This read is available with the editor disabled.",
   "sourceFiles": [
     "pom.xml",
     "src/main/java/egovframework/let/cop/bbs/controller/EgovBBSManageApiController.java",
@@ -17,6 +18,9 @@
     "src/main/java/egovframework/com/cmm/service/IntermediateResultVO.java",
     "src/main/java/egovframework/com/cmm/ResponseCode.java",
     "src/main/java/egovframework/com/security/SecurityConfig.java",
+    "src/main/java/egovframework/com/security/WebMvcConfig.java",
+    "src/main/java/egovframework/com/config/HtmlCharacterEscapes.java",
+    "src/main/java/egovframework/com/cmm/filter/HTMLTagFilterRequestWrapper.java",
     "src/main/java/egovframework/com/config/EgovConfigAppDatasource.java",
     "src/main/resources/application.properties",
     "src/main/resources/db/shtdb.sql",

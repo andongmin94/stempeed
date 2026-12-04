@@ -32,7 +32,7 @@
 상속 DTO의 첨부파일·게시판 메타데이터나 user는 이 화면이 사용하지 않아 투영하지 않는다.
 이는 Dataset의 unknown-column 거부 정책을 푸는 것이 아니다. wire DTO와 로컬 행 모델의 명시적 변환이다.
 본문 1MiB/페이지 1000행/검색어 200 UTF-16 단위는 이 실험의 제한이다. 대용량/모든 스키마 지원이 아니다.
-검색 값·제목은 HTML로 실행하지 않고 textContent로 표시한다. 자동 문자열→숫자 변환은 없다.
+제목은 `textContent`로 표시한다. 준비된 Java 서버는 BFF의 `X-Stempeed-Board-Text: exact` 요청에서 원문으로 제목을 검색하고 JSON으로 반환한다. 따라서 `"`가 들어간 제목과 문자 그대로 `&quot;`가 들어간 제목을 구분한다. 수정하지 않은 공식 서버는 두 제목을 같은 문자열로 반환할 수 있다.
 
 ## 실행 — 외부/기관 서버가 아닌 폐기 가능한 공식 샘플만
 
@@ -42,7 +42,9 @@
 ```sh
 git clone https://github.com/eGovFramework/egovframe-template-simple-backend.git .upstream-egovframe
 git -C .upstream-egovframe checkout --detach 8194e04822d439e204f0a21f2d2840c7ec0ec807
-cd .upstream-egovframe
+scratch_dir="$(mktemp -d)"
+node integrations/egovframe/editor/prepare.mjs .upstream-egovframe "$scratch_dir/server"
+cd "$scratch_dir/server"
 mvn -B -ntp -Dmaven.test.skip=true package
 export EGOV_JWT_SECRET="$(openssl rand -hex 32)"
 export EGOV_CRYPTO_KEY="$(openssl rand -hex 16)"
@@ -78,10 +80,10 @@ Chrome 검사는 CI의 허용된 브라우저 환경에서 실행한다. 관리 
 공식 pin의 `src/main/resources/db/shtdb.sql`에는 게시판 초기 데이터는 있지만 게시글 INSERT가 없다.
 따라서 비어 있지 않은 결과·실제 제목 검색·두 번째 페이지를 검증하려면 **격리된 내장 HSQL**에만 테스트 데이터를 별도로 넣는다.
 `tests/fixtures/egovframe-seed.sql`의 가상 게시글 12개는 실제 Java/SQL 조회 경로를 통과한다. HTTP 응답을 mock으로 바꾸는 것이 아니다.
-기관 DB에는 이 SQL을 실행하지 않는다. 명령은 Stempeed 루트에서 새로 기동할 폐기 가능한 샘플 서버만 대상으로 한다.
+기관 DB에는 이 SQL을 실행하지 않는다. 앞의 서버를 종료한 뒤 같은 셸에서 Stempeed 루트로 돌아가 준비된 JAR를 실행한다.
 
 ```sh
-java -jar .upstream-egovframe/target/egovframe-boot-simple-backend-5.1.0.jar \
+java -jar "$scratch_dir/server/target/egovframe-boot-simple-backend-5.1.0.jar" \
   --server.address=127.0.0.1 --server.port=8080 --Globals.DbType=hsql \
   --spring.sql.init.mode=always \
   "--spring.sql.init.data-locations=file:$PWD/tests/fixtures/egovframe-seed.sql" \

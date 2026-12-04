@@ -27,7 +27,7 @@ export async function exerciseArticleForm(reloaded) {
   try {
     const seededTitle = 'STEMPEED-CI-게시글-12';
     const seededBody = 'Synthetic integration-test post; no real user data.';
-    const savedTitle = '스템피드 통합검사 저장된 제목';
+    const savedTitle = '스템피드 "회계" &quot;분기&quot; 저장된 제목';
     const savedBody = '실제 HSQL에 저장한 본문';
     const laterBody = '응답 전에 입력한 다음 본문';
     const rowButton = '[data-article-open="90000012"]';
@@ -45,7 +45,8 @@ export async function exerciseArticleForm(reloaded) {
     input('#keyword', expected);
     find('#search-form').requestSubmit();
     await wait(() => find('main').dataset.state === 'ready' &&
-      find('#rows').children.length === 1 && find(rowButton) && !find(rowButton).disabled);
+      find('#rows').children.length === 1 && find('#rows tr').cells[1].textContent === expected &&
+      find(rowButton) && !find(rowButton).disabled);
     stage = 'open_detail';
     find(rowButton).click();
     if (reloaded) find('#keyword').focus();

@@ -69,7 +69,9 @@ export async function exerciseAssignments(nexacro = false) {
     const first = find('#rows tr:first-child td:first-child');
     first.click();
     key(board.activeElement, 'ArrowRight', { shiftKey: true });
-    expect(clipboard(board.activeElement, 'copy') === first.textContent + '\t' + first.nextElementSibling.textContent);
+    const title = first.nextElementSibling.textContent;
+    const clipboardTitle = /["\t\r\n]/.test(title) ? '"' + title.replaceAll('"', '""') + '"' : title;
+    expect(clipboard(board.activeElement, 'copy') === first.textContent + '\t' + clipboardTitle);
     stage = 'board_theme_preserves_grid';
     const keyword = find('#keyword');
     const publicControlHeight = keyword.getBoundingClientRect().height;

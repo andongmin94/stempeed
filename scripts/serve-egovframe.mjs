@@ -133,7 +133,7 @@ export function createEgovDevServer({ backend, nexacroHostOrigin, nexacroWreDir,
       response.once('close', disconnect);
       try {
         const upstream = await fetch(`${origin}/board?${query}`, {
-          method: 'GET', headers: { Accept: 'application/json' }, redirect: 'error',
+          method: 'GET', headers: { Accept: 'application/json', 'X-Stempeed-Board-Text': 'exact' }, redirect: 'error',
           signal: controller.signal, credentials: 'omit', cache: 'no-store',
         });
         // Do not forward client Cookie/Authorization, upstream cookies, CORS or Location.
