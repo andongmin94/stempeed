@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Trusted operator tool for Linux. Releases are immutable siblings of the current symlink.
 set -euo pipefail
-usage() { echo 'usage: bash deploy.sh install KIT EXPECTED_MANIFEST_SHA256 PREFIX | activate PREFIX COMMIT' >&2; exit 2; }
+usage() { echo 'usage: bash deploy.sh install KIT EXPECTED_MANIFEST_SHA256 PREFIX | activate PREFIX RELEASE_ID' >&2; exit 2; }
 command=${1:-}
 case "$command" in
   install)
@@ -14,7 +14,8 @@ case "$command" in
   activate)
     [[ $# == 3 ]] || usage
     prefix=$(realpath "$2")
-    revision=$3
+    release_id=$3
+    [[ $release_id =~ ^[a-f0-9]{40}(-[a-f0-9]{64})?$ ]] || usage
     ;;
   *) usage ;;
 esac
@@ -30,9 +31,15 @@ if [[ $command == install ]]; then
   kit="$stage/transfer"
   (cd "$kit" && printf '%s  SHA256SUMS\n' "$fingerprint" | sha256sum -c - && sha256sum -c SHA256SUMS)
   revision=$(cat "$kit/COMMIT")
+  [[ $revision =~ ^[a-f0-9]{40}$ ]] || usage
+  release_id=$revision
+  # Preserve the original kit's commit ID, including installations made by older installers.
+  if [[ -d "$prefix/releases/$revision" ]]; then
+    installed=$(cat "$prefix/releases/$revision/manifest.sha256")
+    if [[ $installed != "$fingerprint" ]]; then release_id="$revision-$fingerprint"; fi
+  fi
 fi
-[[ $revision =~ ^[a-f0-9]{40}$ ]] || usage
-release="$prefix/releases/$revision"
+release="$prefix/releases/$release_id"
 if [[ $command == install && ! -d "$release" ]]; then
   mkdir "$stage/app" "$stage/node" "$stage/cache"
   tar -xzf "$kit/source.tar.gz" -C "$stage/app"
@@ -51,6 +58,6 @@ if [[ $command == install && ! -d "$release" ]]; then
 fi
 [[ -f "$release/manifest.sha256" && -x "$release/node/bin/node" && -f "$release/app/packages/data/dist/index.js" ]]
 if [[ $command == install ]]; then [[ $(cat "$release/manifest.sha256") == "$fingerprint" ]]; fi
-ln -s "releases/$revision" "$stage/current"
+ln -s "releases/$release_id" "$stage/current"
 mv -Tf "$stage/current" "$prefix/current"
-printf 'Active revision: %s\n' "$revision"
+printf 'Active release: %s\n' "$release_id"

@@ -30,7 +30,12 @@ jobs:
       - run: npm run check
       - name: Actual URL browser regression
         if: matrix.os == 'ubuntu-latest'
-        run: node scripts/smoke-browser.mjs
+        run: |
+          node scripts/smoke-browser.mjs
+          STEMPEED_BROWSER_CHECK=1 node --test --test-name-pattern='SSO callback' tests/adoption.test.mjs
+      - name: Offline kit reinstallation and rollback
+        if: matrix.os == 'ubuntu-latest'
+        run: bash tests/offline-deploy.sh
       - name: Record the exact verified source tree
         if: matrix.os == 'ubuntu-latest'
         shell: bash

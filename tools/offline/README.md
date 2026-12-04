@@ -24,10 +24,16 @@ cd /srv/stempeed/current/app
 
 ## 업데이트·복구
 
-업데이트 전 `readlink /srv/stempeed/current`로 기존 커밋을 확인하고 DB를 백업한다. 새 키트에 같은 설치 명령을 실행한다. 기존 프로세스를 정상 종료한 뒤 새 `current`에서 다시 기동해 조회·로그인·저장을 확인한다. 되돌릴 때는 다음과 같이 기존 커밋을 선택하고 프로세스를 다시 기동한다.
+업데이트 전 현재 릴리스 ID를 기록하고 DB를 백업한다. 한 커밋의 첫 설치는 커밋 ID를 사용한다. 같은 커밋으로 Node나 캐시를 다시 묶어 매니페스트가 달라지면 설치기가 `커밋-매니페스트해시`를 새 ID로 부여한다. 같은 키트를 다시 설치하면 기존 릴리스를 선택한다.
 
 ```bash
-bash /transfer/stempeed-kit/deploy.sh activate /srv/stempeed "$PREVIOUS_COMMIT"
+PREVIOUS_RELEASE=$(basename "$(readlink /srv/stempeed/current)")
+```
+
+새 키트를 설치한 뒤 프로세스를 정상 종료하고 새 `current`에서 기동해 조회·로그인·저장을 확인한다. 복귀할 때는 기록한 ID를 선택하고 프로세스를 다시 기동한다.
+
+```bash
+bash /transfer/stempeed-kit/deploy.sh activate /srv/stempeed "$PREVIOUS_RELEASE"
 ```
 
 앱 복귀는 애플리케이션 소스와 Node 버전에 적용된다. 스키마와 업무 데이터의 복구 시점은 DB 백업에서 선택한다. 설치 루트가 유실되면 보관한 키트와 승인된 해시로 빈 설치 경로에 다시 설치한다. 로컬 예제는 재기동 시 세션과 미사용 도구 승인을 폐기한다. [백업·별도 카탈로그 복원 절차](../../integrations/egovframe/RECOVERY.md)
