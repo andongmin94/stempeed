@@ -100,7 +100,7 @@ seeded 검사는 전체 12건/첫 페이지 10건/특정 제목 1건/두 번째 
 `STEMPEED_EGOV_BACKEND=http://127.0.0.1:8080 STEMPEED_EGOV_AUTH=1 npm run dev:egovframe`
 (PowerShell에서는 각 `$env:...`를 설정한다.) 인증이 꺼져 있으면 폼에 비활성 이유를 표시한다.
 상태 확인 → 로그인 → 서버 /auth/me → 로그아웃을 제공한다. 기관/실사용 계정 입력 금지.
-JWT는 개발 서버 메모리만 사용한다. 브라우저 세션 쿠키는 HTTP loopback 전용이므로 Secure가 없으며 운영 사용 불가다.
+JWT는 개발 서버 메모리만 사용한다. 루프백 개발 서버를 서로 다른 포트에서 실행하면 각각 별도의 로그인 세션을 사용한다. 같은 포트의 Nexacro 호스트와 업무 화면은 한 세션을 공유한다. 브라우저 세션 쿠키는 HTTP loopback 전용이므로 Secure가 없으며 운영 사용 불가다.
 로그아웃은 vault의 자격증명을 삭제한다. upstream JWT 자체의 서버측 폐기를 보장하지 않는다.
 인증 및 저장 계약은 [ADR-0006](../../docs/decisions/0006-egovframe-auth-and-write-boundary.md)에 있다.
 

@@ -142,7 +142,7 @@ export function mountEditor(root: HTMLElement, client: ArticleEditor, onUnauthor
     void run('saving', '게시물을 저장하고 있습니다. 계속 편집할 수 있습니다.', () => client.save());
   });
   listen(scope, refresh, 'click', () => {
-    if (client.canRefresh && !composing()) void run('refreshing', '서버 게시물을 확인하고 있습니다.', () => client.refresh());
+    if (client.canRefresh && !composing()) void run('refreshing', '서버 게시물을 확인하고 있습니다.', () => client.refresh(composing));
   });
   listen(scope, reconcile, 'click', () => {
     if (!client.remote || client.busy || composing()) return;

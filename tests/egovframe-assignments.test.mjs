@@ -103,6 +103,33 @@ test('conflict locks resubmission, and explicit reconciliation keeps prior chang
   assert.equal(client.dirty, false);
 });
 
+test('412 preserves a reversal to the original value until explicit reconciliation', async () => {
+  for (const commitBeforeResponse of [true, false]) {
+    const pending = deferred();
+    let latest = [first, second];
+    const client = new AssignmentsClient(() => session, async (_url, init) =>
+      init.method === 'GET' ? response(latest) : pending.promise);
+    assert.equal(await client.refresh(), 'ready');
+    assert.equal(client.edit(1, { estimatedHours: 7 }), true);
+    const saving = client.save();
+    if (commitBeforeResponse) assert.equal(client.edit(1, { estimatedHours: 3 }), true);
+    // A competing write independently stored exactly the submitted value.
+    latest = [ack(first, { estimatedHours: 7 }), second];
+    pending.resolve(new Response(null, { status: 412 }));
+    assert.equal(await saving, 'conflict');
+    if (!commitBeforeResponse) assert.equal(client.edit(1, { estimatedHours: 3 }), true);
+    assert.equal(client.dirty, true);
+    assert.equal(await client.refresh(), 'reconcile');
+    assert.deepEqual(client.remote, latest);
+    assert.deepEqual(client.rows, [first, second]);
+    assert.equal(client.canSave, false);
+    assert.equal(client.reconcile(), 'ready');
+    assert.deepEqual(client.rows, [ack(first), second]);
+    assert.equal(client.canSave, true);
+    client.dispose();
+  }
+});
+
 test('partial acknowledgement is uncertain, and readback of a committed batch preserves local reversals', async () => {
   const pending = deferred();
   let latest = [first, second];

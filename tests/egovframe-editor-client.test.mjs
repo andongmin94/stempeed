@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AuthClient } from '../examples/egovframe/dist/auth-client.js';
 import { ArticleEditor } from '../examples/egovframe/dist/editor-client.js';
+import { AssignmentsClient } from '../examples/egovframe/dist/assignments-client.js';
 import { deferred } from './fixtures/egovframe.mjs';
 
 const ref = { boardId: 'BBSMSTR_AAAAAAAAAAAA', articleId: 1 };
@@ -10,6 +11,44 @@ const original = { ...ref, title: 'Original', body: 'Original body', version: '9
 const nextVersion = '9007199254740993';
 const session = { userId: 'editor', csrf: 'a'.repeat(64) };
 const response = (article = original) => Response.json(article);
+
+test('refresh compares the peer version when composition begins before GET completes', async () => {
+  const pending = deferred();
+  const remote = { ...original, body: 'Peer body', version: nextVersion };
+  let requests = 0;
+  const editor = new ArticleEditor(() => session, async () => ++requests === 1 ? response() : pending.promise);
+  await editor.open(ref);
+  let composing = false;
+  const refresh = editor.refresh(() => composing);
+  composing = true;
+  pending.resolve(response(remote));
+  assert.equal(await refresh, 'reconcile');
+  editor.edit('body', original.body + ' 한');
+  assert.deepEqual(editor.baseline, original);
+  assert.deepEqual(editor.remote, remote);
+  assert.equal(await editor.save(), 'refresh_required');
+  assert.equal(requests, 2);
+  editor.discard();
+  assert.deepEqual(editor.article, remote);
+});
+
+test('article and assignment saves distinguish a stale session from a resource denial', async () => {
+  const row = { id: 1, taskName: 'Review', estimatedHours: 1, version: '0' };
+  for (const [error, outcome] of [['csrf_rejected', 'unauthorized'], ['article_rejected', 'forbidden']]) {
+    const fetcher = async (url, init) => init.method === 'PATCH' ? Response.json({ error }, { status: 403 }) :
+      response(url.endsWith('/assignments') ? { rows: [row] } : original);
+    const editor = new ArticleEditor(() => session, fetcher);
+    await editor.open(ref);
+    editor.edit('body', 'draft');
+    assert.equal(await editor.save(), outcome);
+    assert.equal(editor.article.body, 'draft');
+    const assignments = new AssignmentsClient(() => session, fetcher);
+    await assignments.refresh();
+    assert.ok(assignments.editMany([{ id: 1, patch: { estimatedHours: 7 } }]));
+    assert.equal(await assignments.save(), outcome);
+    assert.equal(assignments.rows[0].estimatedHours, 7);
+  }
+});
 
 test('editor uses the AuthClient session, an exact article id, and same-origin request headers', async () => {
   const auth = new AuthClient(async () => Response.json({ authenticated: true, csrf: session.csrf,
@@ -137,6 +176,29 @@ test('lost acknowledgement retains a newer edit matching the old baseline throug
   assert.deepEqual(editor.article, { ...server, title: original.title });
   assert.equal(editor.dirty, true);
   assert.equal(calls, 3);
+});
+
+test('a 412 preserves the title retyped after submit even if the peer saved the rejected title', async () => {
+  const late = deferred();
+  const remote = { ...original, title: 'Same submitted title', version: nextVersion };
+  let opened = false;
+  const editor = new ArticleEditor(() => session, async (_url, init) => {
+    if (init.method === 'PATCH') return late.promise;
+    return response(opened ? remote : original);
+  });
+  await editor.open(ref);
+  opened = true;
+  editor.edit('title', remote.title);
+  const pending = editor.save();
+  editor.edit('title', original.title);
+  late.resolve(new Response(null, { status: 412 }));
+  assert.equal(await pending, 'conflict');
+  assert.equal(editor.dirty, true);
+  assert.equal(await editor.refresh(), 'reconcile');
+  assert.deepEqual(editor.baseline, original);
+  assert.equal(editor.reconcile(), 'ready');
+  assert.deepEqual(editor.baseline, remote);
+  assert.equal(editor.article.title, original.title);
 });
 
 test('legacy GET content opens for repair; local and HTTP validation rejections are editable', async () => {

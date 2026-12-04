@@ -2,6 +2,7 @@
 import { Dataset } from '../../../packages/data/dist/index.js';
 import type { BoardFetch } from './board-client.js';
 import { readBoardJson } from './board-contract.js';
+import { readSessionRejection } from './auth-client.js';
 
 export interface ArticleRef { readonly boardId: string; readonly articleId: number; }
 type ArticleFields = { readonly title: string; readonly body: string };
@@ -42,8 +43,8 @@ export class ArticleEditor {
   #owner: string | undefined;
   #active: { readonly action: Action; readonly controller: AbortController } | undefined;
   #needsRefresh = false;
-  // Keep the submitted snapshot if delivery may have committed before the response was lost.
-  #unconfirmed: EditableArticle | undefined;
+  // A field changed after submission may now equal its original value.
+  #previousSave: { article: EditableArticle; status: 'conflict' | 'uncertain' } | undefined;
   // A single explicit GET response used by the compare action before changing the baseline.
   #remote: EditableArticle | undefined;
   #disposed = false;
@@ -54,7 +55,7 @@ export class ArticleEditor {
   }
   get article(): EditableArticle | undefined { return this.#dataset.rows[0]?.values; }
   get baseline(): EditableArticle | undefined { return this.#dataset.getChanges().updated[0]?.original ?? this.article; }
-  get dirty(): boolean { return this.#dataset.dirty || this.#unconfirmed !== undefined; }
+  get dirty(): boolean { return this.#dataset.dirty || this.#previousSave !== undefined; }
   get busy(): boolean { return this.#active !== undefined; }
   get saving(): boolean { return this.#active?.action === 'save'; }
   get canOpen(): boolean { return !this.#disposed && this.session() !== undefined; }
@@ -104,7 +105,7 @@ export class ArticleEditor {
     }, sent);
   }
 
-  async refresh(): Promise<EditorOutcome> {
+  async refresh(isComposing: () => boolean = () => false): Promise<EditorOutcome> {
     if (this.#disposed) return 'disposed';
     if (this.busy) return 'busy';
     const current = this.article;
@@ -113,16 +114,19 @@ export class ArticleEditor {
     this.#remote = undefined;
     return this.#request('refresh', current, session, remote => {
       const local = this.article!;
-      const submitted = this.#unconfirmed;
-      if (!this.dirty || sameFields(local, remote)) this.#setBaseline(remote);
-      else if (submitted && sameFields(submitted, remote) && BigInt(remote.version) > BigInt(submitted.version)) {
+      const submitted = this.#previousSave?.article;
+      // The native field can start a composition after GET, before it has a Dataset draft.
+      const composing = isComposing();
+      if (!composing && (!this.dirty || sameFields(local, remote))) this.#setBaseline(remote);
+      else if (!composing && this.#previousSave?.status === 'uncertain' && submitted &&
+          sameFields(submitted, remote) && BigInt(remote.version) > BigInt(submitted.version)) {
         this.#setBaseline(remote, retainEdits(submitted, local, remote));
       }
       else {
         const baseline = this.baseline!;
         if (baseline.version === remote.version && sameFields(baseline, remote)) {
           this.#needsRefresh = false;
-          this.#unconfirmed = undefined;
+          this.#previousSave = undefined;
         }
         else {
           this.#remote = remote;
@@ -139,7 +143,7 @@ export class ArticleEditor {
     const remote = this.remote;
     const current = this.article;
     if (!remote || !current) return 'refresh_required';
-    this.#setBaseline(remote, retainEdits(this.baseline!, current, remote, this.#unconfirmed));
+    this.#setBaseline(remote, retainEdits(this.baseline!, current, remote, this.#previousSave?.article));
     return 'ready';
   }
 
@@ -148,13 +152,13 @@ export class ArticleEditor {
     if (this.busy) return 'busy';
     if (!this.visible) {
       this.#dataset.replace([], { discardChanges: true });
-      this.#owner = this.#remote = this.#unconfirmed = undefined;
+      this.#owner = this.#remote = this.#previousSave = undefined;
       this.#needsRefresh = false;
       return 'idle';
     }
     if (this.#remote) this.#setBaseline(this.#remote);
     else this.#dataset.rejectChanges();
-    this.#unconfirmed = undefined;
+    this.#previousSave = undefined;
     return this.#needsRefresh ? 'refresh_required' : 'ready';
   }
 
@@ -162,7 +166,7 @@ export class ArticleEditor {
     this.#disposed = true;
     this.#active?.controller.abort();
     this.#dataset.replace([], { discardChanges: true });
-    this.#owner = this.#remote = this.#unconfirmed = undefined;
+    this.#owner = this.#remote = this.#previousSave = undefined;
   }
 
   #setBaseline(remote: EditableArticle, draft: ArticleFields = remote): void {
@@ -170,7 +174,7 @@ export class ArticleEditor {
     if (!sameFields(remote, draft)) this.#dataset.update(this.#dataset.rows[0]!.id, { title: draft.title, body: draft.body });
     this.#needsRefresh = false;
     this.#remote = undefined;
-    this.#unconfirmed = undefined;
+    this.#previousSave = undefined;
   }
 
   async #request(action: Action, ref: ArticleRef, session: EditorSession,
@@ -197,12 +201,12 @@ export class ArticleEditor {
         signal: controller.signal, credentials: 'same-origin', redirect: 'error', cache: 'no-store',
       });
       if (this.#disposed || controller.signal.aborted || !sameSession() || !response.ok) {
-        await response.body?.cancel();
+        const sessionRejected = await readSessionRejection(response);
         if (this.#disposed) return 'disposed';
         if (controller.signal.aborted) return this.#fail('uncertain', sent);
         if (!sameSession() || response.ok) return this.#fail(sent ? 'uncertain' : 'unauthorized', sent);
         if (response.status === 400 || response.status === 422) return 'invalid';
-        if (response.status === 401) return this.#fail('unauthorized', sent);
+        if (sessionRejected) return this.#fail('unauthorized', sent);
         if (response.status === 403) return this.#fail('forbidden', sent);
         if (response.status === 404) return this.#fail('not_found', sent);
         if (response.status === 412) return this.#fail('conflict', sent);
@@ -224,7 +228,7 @@ export class ArticleEditor {
   #fail(outcome: EditorOutcome, sent?: EditableArticle): EditorOutcome {
     if (sent) {
       this.#needsRefresh = true;
-      if (outcome === 'uncertain') this.#unconfirmed = sent;
+      if (outcome === 'uncertain' || outcome === 'conflict') this.#previousSave = { article: sent, status: outcome };
     }
     return outcome;
   }

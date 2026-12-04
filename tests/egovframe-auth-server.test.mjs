@@ -57,6 +57,27 @@ test('session is HttpOnly, host-only, path-scoped, Strict and no-store', async t
   assert.ok(!cookie.includes('Domain=')); assert.equal(state.response.headers.get('cache-control'), 'no-store');
   assert.equal(s.calls.length, 0);
 });
+test('two loopback ports keep independent browser sessions and logout cookies', async t => {
+  const servers = await Promise.all([setup(t), setup(t)]);
+  const connected = await Promise.all(servers.map(async server => {
+    const login = await server.login(await server.session());
+    assert.equal(login.status, 200);
+    return { cookie: login.headers.get('set-cookie').split(';')[0], csrf: (await login.json()).csrf };
+  }));
+  const [first, second] = connected.map(state => state.cookie.split('=')[0]);
+  assert.notEqual(first, second);
+  const cookie = connected.map(state => state.cookie).join('; ');
+  for (const [index, server] of servers.entries()) {
+    const body = await (await server.call('session', { ...connected[index], cookie })).json();
+    assert.equal(body.authenticated, true);
+    assert.equal(body.csrf, connected[index].csrf);
+  }
+  const logout = await servers[0].call('logout', { ...connected[0], cookie });
+  assert.equal(logout.status, 200);
+  assert.ok(logout.headers.get('set-cookie').startsWith(first + '=;'));
+  assert.match(logout.headers.get('set-cookie'), /Max-Age=0/);
+  assert.equal((await (await servers[1].call('session', { ...connected[1], cookie })).json()).authenticated, true);
+});
 test('login forwards only the fixed wire contract and rotates session/CSRF', async t => {
   const s = await setup(t); const state = await s.session();
   const response = await s.login(state, { headers: { Authorization: 'Bearer PRIVATE', 'X-Forwarded-Host': 'evil' } });

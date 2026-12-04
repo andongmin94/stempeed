@@ -1,6 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 import { readBoardJson } from './board-contract.js';
 import type { BoardFetch } from './board-client.js';
+
+/** Consume a rejected resource response and distinguish stale credentials from a permission denial. */
+export async function readSessionRejection(response: Response): Promise<boolean> {
+  if (response.status === 403 && response.headers.get('Content-Type')?.split(';')[0]?.trim().toLowerCase() === 'application/json') {
+    const detail = await readBoardJson(response);
+    return detail !== null && typeof detail === 'object' && 'error' in detail && detail.error === 'csrf_rejected';
+  }
+  await response.body?.cancel();
+  return response.status === 401;
+}
+
 export interface AuthUser { readonly id: string; readonly name: string; readonly roles: readonly string[]; }
 export interface AuthState { readonly status: 'unknown' | 'anonymous' | 'authenticated' | 'disabled'; readonly user?: AuthUser; }
 export class AuthError extends Error {

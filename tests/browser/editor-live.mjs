@@ -85,6 +85,26 @@ export async function exerciseArticleForm(reloaded) {
       expectLeaveGuard('unchanged_composition_on_crlf_allows_leave', false);
       body.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
       expectLeaveGuard('ended_composition_on_crlf_keeps_baseline', false);
+      stage = 'composition_during_version_check';
+      const peerBody = otherBody + ' 외부 수정';
+      const peer = await fetch(path, { method: 'PATCH', headers: {
+        ...headers, 'X-Stempeed-CSRF': session.csrf, 'Content-Type': 'application/json',
+        'If-Match': '"' + (await second.json()).version + '"',
+      }, body: JSON.stringify({ title: savedTitle, body: peerBody }) });
+      if (!peer.ok) throw new Error(stage);
+      find('#article-refresh').click();
+      body.focus();
+      body.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+      const nativeDraft = body.value + ' 한';
+      input('#article-body', nativeDraft);
+      await wait(() => find('#article-editor').dataset.editorState === 'reconcile' &&
+        find('#article-server-body').textContent === peerBody && body.value === nativeDraft);
+      body.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '한' }));
+      find('#article-save').click();
+      const stored = await (await fetch(path, { headers })).json();
+      if (!find('#article-save').disabled || stored.body !== peerBody || stored.version !== (await peer.json()).version) throw new Error(stage);
+      find('#article-discard').click();
+      await wait(() => body.value === peerBody.replace('\r\n', '\n'));
       const originalBody = body.value;
       body.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
       input('#article-body', `${originalBody} 새 초안`);
@@ -263,6 +283,10 @@ export async function exerciseHostSession() {
     stage = 'host_logout';
     await host.logout();
     await host.refresh();
+    // A separate tab has replaced the cookie. This editor still holds the old CSRF until it saves.
+    find('#article-save').click();
+    await wait(() => find('#article-editor').dataset.editorState === 'unauthorized' &&
+      find(row).disabled && body.value === '' && find('#article-form').hidden && find('#article-save').disabled);
     signal();
     await wait(() => find(row).disabled && find('#article-form').hidden && find('#article-save').disabled);
     if (body.value !== '' || find('#article-editor').dataset.unsaved !== 'true') throw new Error(stage);

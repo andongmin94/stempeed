@@ -2,6 +2,7 @@
 import { Dataset, defineSchema } from '../../../packages/data/dist/index.js';
 import type { BoardFetch } from './board-client.js';
 import { readBoardJson } from './board-contract.js';
+import { readSessionRejection } from './auth-client.js';
 import type { EditorSession } from './editor-client.js';
 
 export interface AssignmentRow {
@@ -76,7 +77,7 @@ export class AssignmentsClient {
   #active: { action: RequestAction; controller: AbortController } | undefined;
   #needsRefresh = false;
   #disposed = false;
-  #unconfirmed: readonly AssignmentRow[] | undefined;
+  #previousSave: { status: 'uncertain' | 'conflict'; rows: readonly AssignmentRow[] } | undefined;
   #remote: readonly AssignmentRow[] | undefined;
 
   constructor(readonly session: () => EditorSession | undefined,
@@ -87,7 +88,7 @@ export class AssignmentsClient {
   get rows(): readonly AssignmentRow[] { return Object.freeze(this.visible ? this.#values() : []); }
   get baselineRows(): readonly AssignmentRow[] { return Object.freeze(this.visible ? this.#baseline() : []); }
   get remote(): readonly AssignmentRow[] | undefined { return this.visible ? this.#remote : undefined; }
-  get dirty(): boolean { return this.#dataset.dirty || this.#unconfirmed !== undefined; }
+  get dirty(): boolean { return this.#dataset.dirty || this.#previousSave !== undefined; }
   get busy(): boolean { return this.#active !== undefined; }
   get saving(): boolean { return this.#active?.action === 'save'; }
   get canOpen(): boolean { return !this.#disposed && this.session() !== undefined; }
@@ -130,7 +131,8 @@ export class AssignmentsClient {
         this.#setBaseline(remote);
         return 'ready';
       }
-      const pending = byId(this.#unconfirmed ?? []);
+      const previous = this.#previousSave;
+      const pending = byId(previous?.rows ?? []);
       const next = byId(remote);
       const current = byId(this.#values());
       const baseline = byId(this.#baseline());
@@ -138,13 +140,16 @@ export class AssignmentsClient {
         const fresh = next.get(id);
         const accepted = baseline.get(id)!;
         const submitted = pending.get(id);
-        if (fresh && ((fresh.version === accepted.version && sameFields(fresh, accepted)) ||
-            (submitted && confirms(fresh, submitted)) || (!submitted && sameFields(fresh, current.get(id)!)))) continue;
+        if (fresh) {
+          const matchesDraft = submitted && previous?.status === 'uncertain'
+            ? confirms(fresh, submitted) : sameFields(fresh, current.get(id)!);
+          if ((fresh.version === accepted.version && sameFields(fresh, accepted)) || matchesDraft) continue;
+        }
         this.#remote = remote;
         this.#needsRefresh = true;
         return 'reconcile';
       }
-      this.#rebase(remote, this.#unconfirmed);
+      this.#rebase(remote, previous?.rows);
       return 'ready';
     });
   }
@@ -177,7 +182,7 @@ export class AssignmentsClient {
     if (!remote) return 'refresh_required';
     const available = byId(remote);
     if ([...this.#draftIds()].some(id => !available.has(id))) return 'forbidden';
-    this.#rebase(remote, this.#unconfirmed);
+    this.#rebase(remote, this.#previousSave?.rows);
     return 'ready';
   }
 
@@ -191,7 +196,7 @@ export class AssignmentsClient {
     }
     if (this.#remote) this.#setBaseline(this.#remote);
     else this.#dataset.rejectChanges();
-    this.#unconfirmed = undefined;
+    this.#previousSave = undefined;
     return this.#needsRefresh ? 'refresh_required' : 'ready';
   }
 
@@ -212,13 +217,13 @@ export class AssignmentsClient {
   #draftIds(): Set<number> {
     return new Set([
       ...this.#dataset.getChanges().updated.map(row => row.values.id),
-      ...(this.#unconfirmed ?? []).map(row => row.id),
+      ...(this.#previousSave?.rows ?? []).map(row => row.id),
     ]);
   }
 
   #setBaseline(values: readonly AssignmentRow[]): void {
     this.#dataset.replace(values, { discardChanges: true });
-    this.#remote = this.#unconfirmed = undefined;
+    this.#remote = this.#previousSave = undefined;
     this.#needsRefresh = false;
   }
 
@@ -232,11 +237,10 @@ export class AssignmentsClient {
       const original = baseline.get(accepted.id);
       if (!current || !original) continue;
       const request = sent.get(accepted.id);
-      const base = request && confirms(accepted, request) ? request : original;
       // Retain local changes and deliberate reversals of a change already submitted.
-      const taskName = current.taskName !== base.taskName || (request && current.taskName !== request.taskName)
+      const taskName = current.taskName !== original.taskName || (request && current.taskName !== request.taskName)
         ? current.taskName : accepted.taskName;
-      const estimatedHours = current.estimatedHours !== base.estimatedHours ||
+      const estimatedHours = current.estimatedHours !== original.estimatedHours ||
           (request && current.estimatedHours !== request.estimatedHours)
         ? current.estimatedHours : accepted.estimatedHours;
       this.#dataset.update(id, { taskName, estimatedHours });
@@ -262,12 +266,12 @@ export class AssignmentsClient {
         signal: controller.signal, credentials: 'same-origin', redirect: 'error', cache: 'no-store',
       });
       if (this.#disposed || controller.signal.aborted || !sameSession() || !response.ok) {
-        await response.body?.cancel();
+        const sessionRejected = await readSessionRejection(response);
         if (this.#disposed) return 'disposed';
         if (controller.signal.aborted) return this.#fail('uncertain', sent);
         if (!sameSession() || response.ok) return this.#fail(sent ? 'uncertain' : 'unauthorized', sent);
         if (response.status === 400 || response.status === 422) return 'invalid';
-        if (response.status === 401) return this.#fail('unauthorized', sent);
+        if (sessionRejected) return this.#fail('unauthorized', sent);
         if (response.status === 403) return this.#fail('forbidden', sent);
         if (response.status === 404) return this.#fail('not_found', sent);
         if (response.status === 412) return this.#fail('conflict', sent);
@@ -290,7 +294,10 @@ export class AssignmentsClient {
 
   #fail(outcome: AssignmentsOutcome, sent?: readonly AssignmentRow[]): AssignmentsOutcome {
     if (this.#owner !== undefined) this.#needsRefresh = true;
-    if (sent && outcome === 'uncertain') this.#unconfirmed = sent;
+    if (sent && (outcome === 'uncertain' || outcome === 'conflict')) {
+      // An open native editor may commit a reversal of the submitted change after this response.
+      this.#previousSave = { status: outcome, rows: sent };
+    }
     return outcome;
   }
 }

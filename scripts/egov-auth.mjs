@@ -5,7 +5,6 @@ import { ssoGateway } from '../integrations/sso/authorization-code.mjs';
 import { assignmentAssistant } from '../integrations/assistant/approval.mjs';
 import { parseAssignmentRows } from '../examples/egovframe/dist/assignments-client.js';
 
-const cookieName = 'stempeed_dev_session';
 const random = () => randomBytes(32).toString('hex');
 const maxAssignmentBytes = 1024 * 1024;
 const equal = (a, b) => typeof a === 'string' && /^[a-f0-9]{64}$/.test(a) && a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
@@ -14,14 +13,15 @@ function reply(response, status, data) {
   response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
   response.end(JSON.stringify(data));
 }
-function sessionId(request) {
-  const values = (request.headers.cookie ?? '').split(';').map(part => part.trim()).filter(part => part.startsWith(cookieName + '='));
+function sessionId(request, name) {
+  const prefix = name + '=';
+  const values = (request.headers.cookie ?? '').split(';').map(part => part.trim()).filter(part => part.startsWith(prefix));
   if (values.length !== 1) return undefined;
-  const value = values[0].slice(cookieName.length + 1);
+  const value = values[0].slice(prefix.length);
   return /^[a-f0-9]{64}$/.test(value) ? value : undefined;
 }
-function setCookie(response, id, ttlMs) {
-  response.setHeader('Set-Cookie', `${cookieName}=${id}; Path=/api/egov/auth; HttpOnly; SameSite=Strict; Max-Age=${Math.ceil(ttlMs / 1000)}`);
+function setCookie(response, name, id, ttlMs) {
+  response.setHeader('Set-Cookie', `${name}=${id}; Path=/api/egov/auth; HttpOnly; SameSite=Strict; Max-Age=${Math.ceil(ttlMs / 1000)}`);
 }
 async function jsonResponse(response, limit = 65536) {
   if (!/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type') ?? '')) throw new Error('invalid_response');
@@ -217,12 +217,14 @@ export function createAuthHandler({ backend, timeoutMs = 8000, ttlMs = 1800000, 
     }
     if (!backend) { reply(response, 503, { error: 'backend_not_configured' }); return; }
     sweep();
-    let id = sessionId(request); let session = sessions.get(id);
+    // Cookies on the same loopback host are shared across ports, unlike each server's local vault.
+    const cookieName = `stempeed_dev_session_${new URL(local).port}`;
+    let id = sessionId(request, cookieName); let session = sessions.get(id);
     if (!session) {
       if (endpoint !== 'session') { reply(response, 401, { error: 'session_expired' }); return; }
       const created = fresh();
       if (!created) { reply(response, 503, { error: 'session_capacity' }); return; }
-      ({ id, session } = created); setCookie(response, id, ttlMs);
+      ({ id, session } = created); setCookie(response, cookieName, id, ttlMs);
     }
     const csrf = request.headers['x-stempeed-csrf'];
     if (!modifies && (assignments || (article && csrf !== undefined)) && !equal(csrf, session.csrf)) {
@@ -234,7 +236,7 @@ export function createAuthHandler({ backend, timeoutMs = 8000, ttlMs = 1800000, 
     if (endpoint === 'logout') {
       // Upstream logout only expires its browser cookie; it does not revoke a JWT.
       // Delete our only credential copy immediately, even if a login/me request is pending.
-      remove(id); setCookie(response, '', 0); reply(response, 200, { authenticated: false }); return;
+      remove(id); setCookie(response, cookieName, '', 0); reply(response, 200, { authenticated: false }); return;
     }
     if (session.controller) { reply(response, 409, { error: 'auth_busy' }); return; }
     if (approval) {
@@ -309,7 +311,7 @@ export function createAuthHandler({ backend, timeoutMs = 8000, ttlMs = 1800000, 
       if (endpoint === 'login' || endpoint === 'sso/finish') {
         // Rotate both identifiers after authentication; the old anonymous handle is invalid.
         sessions.delete(id); id = random(); session.csrf = random(); sessions.set(id, session);
-        setCookie(response, id, session.expires - Date.now());
+        setCookie(response, cookieName, id, session.expires - Date.now());
       }
       reply(response, 200, { authenticated: true, csrf: session.csrf, user });
     } catch (error) {
