@@ -54,6 +54,10 @@ if (fileHsql) {
                 || !java.nio.file.Path.of(url.substring(filePrefix.length()).split(";", 2)[0]).isAbsolute())) {
             throw new IllegalStateException("File HSQL requires Globals.hsql.DriverClassName=org.hsqldb.jdbc.JDBCDriver"
                     + " and Globals.hsql.Url=jdbc:hsqldb:file:<absolute catalog path>");
+        }
+        if ("hsql".equals(dbType) && env.getProperty("stempeed.editor.enabled", Boolean.class, false)) {
+            egovframework.stempeed.editor.StempeedCatalogVersions.requireFileGeneration(
+                    env.getProperty("stempeed.recovery.generation", ""));
         }`);
   writeFileSync(configFile, '// Modified by Stempeed for opt-in file HSQL recovery tests.\n' + patched);
   extensionFiles.push('src/test/java/egovframework/com/config/StempeedFileHsqlConfigTest.java');

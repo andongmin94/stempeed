@@ -35,3 +35,19 @@ bash "$installer" activate site "$commit"
 [[ $(cat site/current/node/build) == original ]]
 bash "$installer" activate site "$rebuilt"
 [[ $(cat site/current/node/build) == rebuilt ]]
+
+# A registered service group can run a verified kit installed with a private umask.
+group=$(id -gn)
+service=new-parent/service
+(umask 077; bash "$installer" install kit "$hash" "$service" "$group")
+for directory in new-parent "$service" "$service/releases" "$service/current" "$service/current/app"; do
+  [[ $(stat -Lc '%a:%G' "$directory") == "750:$group" ]]
+done
+[[ $(stat -Lc '%a:%G' "$service/current/app/packages/data/dist/index.js") == "640:$group" ]]
+
+# The same verified release can be granted group access without rebuilding or duplicating it.
+parents=$(stat -Lc '%a:%u:%g' site site/releases)
+bash "$installer" install kit "$hash" site "$group"
+[[ $(stat -Lc '%a:%u:%g' site site/releases) == "$parents" ]]
+[[ $(readlink site/current) == "releases/$rebuilt" && $(stat -Lc '%a:%G' site/current) == "750:$group" ]]
+[[ $(find site/releases -mindepth 1 -maxdepth 1 -type d | wc -l) == 2 ]]

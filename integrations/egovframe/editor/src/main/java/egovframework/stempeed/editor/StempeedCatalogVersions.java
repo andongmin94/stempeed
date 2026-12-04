@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
 @Component
 @ConditionalOnProperty(name = "stempeed.editor.enabled", havingValue = "true")
 @DependsOnDatabaseInitialization
-final class StempeedCatalogVersions {
+public final class StempeedCatalogVersions {
     static final long STRIDE = 1_000_000_000_000L;
     private static final long MAX_GENERATION = Long.MAX_VALUE / STRIDE - 1;
     private final long base;
@@ -54,8 +54,16 @@ final class StempeedCatalogVersions {
 
     private static long generationNumber(boolean fileMode, String value) {
         if (!fileMode && value.isEmpty()) return 0;
-        if (!fileMode || !value.matches("[1-9][0-9]{0,6}")) throw invalidGeneration();
-        return Long.parseLong(value);
+        if (!fileMode) throw invalidGeneration();
+        return requireFileGeneration(value);
+    }
+
+    /** Also called by the prepared file data source before database initialization can write. */
+    public static long requireFileGeneration(String value) {
+        if (!value.matches("[1-9][0-9]{0,6}")) throw invalidGeneration();
+        long generation = Long.parseLong(value);
+        if (generation > MAX_GENERATION) throw invalidGeneration();
+        return generation;
     }
 
     private static IllegalStateException invalidGeneration() {

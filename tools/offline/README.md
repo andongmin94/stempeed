@@ -22,6 +22,14 @@ cd /srv/stempeed/current/app
 
 설치기는 전송 파일의 사본을 검증하고 빈 디렉터리에서 `npm ci --offline --ignore-scripts`와 `npm run check`를 실행한다. 모두 성공해야 `current` 링크를 교체한다. 위 명령은 Workbench를 실행한다. 게시판·배정표는 별도 Java 백엔드를 먼저 기동하고 해당 환경 변수를 설정한 뒤 같은 Node로 `scripts/serve-egovframe.mjs`를 실행한다. [eGovFrame 서버 실행 방법](../../integrations/egovframe/README.md)
 
+별도 서비스 계정으로 실행할 때는 해당 계정을 기존 운영 그룹에 넣는다. 아래에서 설치 계정은 `root`, 실행 계정의 그룹은 `stempeed-runtime`이다. 설치기는 새 설치 경로와 `releases`, 새로 만드는 상위 디렉터리에 마지막 인자의 그룹을 지정한다. 검증한 릴리스에 그룹의 읽기·실행 권한을 부여한다. 기존 경로의 소유권과 권한을 보존하므로 운영자가 기존 상위 경로의 통과 권한을 확인한다. 서비스 계정의 쓰기 데이터와 감사 파일은 별도 위치에 둔다.
+
+```bash
+bash /transfer/stempeed-kit/deploy.sh install /transfer/stempeed-kit "$APPROVED_MANIFEST_SHA256" /srv/stempeed stempeed-runtime
+```
+
+같은 그룹을 업데이트에도 지정한다. 기존 릴리스가 설치 계정 전용이었다면 동일한 검증 키트를 그룹 인자와 함께 다시 설치해 실행 권한을 부여할 수 있다. 복귀할 릴리스도 미리 실행 계정에서 확인한다.
+
 ## 업데이트·복구
 
 업데이트 전 현재 릴리스 ID를 기록하고 DB를 백업한다. 한 커밋의 첫 설치는 커밋 ID를 사용한다. 같은 커밋으로 Node나 캐시를 다시 묶어 매니페스트가 달라지면 설치기가 `커밋-매니페스트해시`를 새 ID로 부여한다. 같은 키트를 다시 설치하면 기존 릴리스를 선택한다.

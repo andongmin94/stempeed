@@ -46,6 +46,20 @@ class StempeedFileHsqlConfigTest {
     }
 
     @Test
+    void rejectsUnregisteredEditorCatalogInDatasourceConfiguration() {
+        var environment = recoveryEnvironment()
+            .withProperty("Globals.hsql.Url", "jdbc:hsqldb:file:" + catalogPath() + ";shutdown=true")
+            .withProperty("stempeed.editor.enabled", "true");
+        var missing = assertThrows(IllegalStateException.class, new EgovConfigAppDatasource(environment)::init);
+        assertTrue(missing.getMessage().contains("stempeed.recovery.generation"));
+        environment.withProperty("stempeed.recovery.generation", "9223372");
+        assertThrows(IllegalStateException.class, new EgovConfigAppDatasource(environment)::init);
+        assertTrue(Files.notExists(directory.resolve("assignments.properties")));
+        environment.withProperty("stempeed.recovery.generation", "1");
+        new EgovConfigAppDatasource(environment).init();
+    }
+
+    @Test
     void reopensAnExplicitCatalogWithoutResettingValues() throws SQLException, IOException {
         String url = "jdbc:hsqldb:file:" + catalogPath() + ";shutdown=true";
         var environment = recoveryEnvironment().withProperty("Globals.hsql.Url", url);

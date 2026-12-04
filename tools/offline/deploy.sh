@@ -2,14 +2,27 @@
 # SPDX-License-Identifier: Apache-2.0
 # Trusted operator tool for Linux. Releases are immutable siblings of the current symlink.
 set -euo pipefail
-usage() { echo 'usage: bash deploy.sh install KIT EXPECTED_MANIFEST_SHA256 PREFIX | activate PREFIX RELEASE_ID' >&2; exit 2; }
+usage() { echo 'usage: bash deploy.sh install KIT EXPECTED_MANIFEST_SHA256 PREFIX [RUNTIME_GROUP] | activate PREFIX RELEASE_ID' >&2; exit 2; }
+make_group_directory() {
+  local directory=$1
+  if [[ -d "$directory" ]]; then return; fi
+  make_group_directory "$(dirname -- "$directory")"
+  if mkdir -- "$directory"; then
+    chgrp -- "$runtime_group" "$directory"
+    chmod 0750 -- "$directory"
+  else
+    [[ -d "$directory" ]]
+  fi
+}
 command=${1:-}
+runtime_group=''
 case "$command" in
   install)
-    [[ $# == 4 && $3 =~ ^[a-f0-9]{64}$ ]] || usage
+    [[ ( $# == 4 || $# == 5 ) && $3 =~ ^[a-f0-9]{64}$ ]] || usage
     kit=$(realpath "$2")
     fingerprint=$3
     prefix=$(realpath -m "$4")
+    runtime_group=${5:-}
     ;;
   activate)
     [[ $# == 3 ]] || usage
@@ -20,7 +33,11 @@ case "$command" in
   *) usage ;;
 esac
 [[ $prefix != / ]] || usage
-mkdir -p "$prefix/releases"
+if [[ -n "$runtime_group" ]]; then
+  make_group_directory "$prefix/releases"
+else
+  mkdir -p "$prefix/releases"
+fi
 exec 9>"$prefix/.install.lock"
 flock -x 9
 stage=$(mktemp -d "$prefix/.install.XXXXXXXX")
@@ -57,7 +74,13 @@ if [[ $command == install && ! -d "$release" ]]; then
   stage=$(mktemp -d "$prefix/.activate.XXXXXXXX")
 fi
 [[ -f "$release/manifest.sha256" && -x "$release/node/bin/node" && -f "$release/app/packages/data/dist/index.js" ]]
-if [[ $command == install ]]; then [[ $(cat "$release/manifest.sha256") == "$fingerprint" ]]; fi
+if [[ $command == install ]]; then
+  [[ $(cat "$release/manifest.sha256") == "$fingerprint" ]]
+  if [[ -n "$runtime_group" ]]; then
+    chgrp -hR -- "$runtime_group" "$release"
+    chmod -R -- g+rX,g-w,o-rwx "$release"
+  fi
+fi
 ln -s "releases/$release_id" "$stage/current"
 mv -Tf "$stage/current" "$prefix/current"
 printf 'Active release: %s\n' "$release_id"
