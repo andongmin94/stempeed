@@ -4,6 +4,7 @@
 `main`에서 후속 작업을 시작한다. `git status -sb`로 현재 브랜치와 로컬 변경을 확인한다.
 AGENTS → CONSTITUTION → PRODUCT → ROADMAP → ARCHITECTURE/API → PROGRESS → ADR-0003/0004/0005/0006.
 `npm ci --ignore-scripts && npm run check`를 실행한다. 설치 실패를 빌드 성공으로 덮어 보고하지 않는다.
+CI 액션 갱신 후에는 `gh run list --commit <SHA>`로 두 워크플로를 찾고, 다섯 작업의 결론과 경고 주석을 확인한다. Java 컴파일 진단은 `setup-java`의 `problem-matcher: true`로 유지한다.
 
 ## 업무 메뉴와 배정표
 

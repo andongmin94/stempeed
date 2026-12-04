@@ -21,6 +21,8 @@ Nexacro 24 Desktop WRE용 합성 폼 안에서 공개 목록을 열어 검색·�
 
 ## 검증
 
+2026-12-04 CI 액션 4종을 Node.js 24로 실행되는 공식 릴리스의 커밋 SHA에 고정했다. 프로젝트 검사는 Node.js 22와 Temurin 17을 사용한다. Windows에서 `STEMPEED_BROWSER_CHECK=1 npm run check`가 258/258개 통과했다.
+
 ### 2026-12-04 전체 재검수 수정
 
 - Windows Node 26.13.0에서 `STEMPEED_BROWSER_CHECK=1 npm run check` 258/258개, JDK 17에서 `mvn -o -B -ntp -Dtest=StempeedArticleEditorTest,StempeedAssignmentsTest,StempeedFileHsqlConfigTest package` 19/19개 통과.
