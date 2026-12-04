@@ -14,7 +14,7 @@ if (!root) throw new Error('Missing application root');
 mountTheme(root, scope);
 const authRoot = root.querySelector<HTMLElement>('#authentication');
 const hostStatus = root.dataset['hostSession'] === 'true' ? root.querySelector<HTMLElement>('#host-session-status') : null;
-const auth = authRoot || hostStatus ? new AuthClient() : undefined;
+const auth = authRoot || hostStatus ? new AuthClient(undefined, undefined, () => app.lock()) : undefined;
 let authPanel: ReturnType<typeof mountAuth> | undefined;
 let generation = 0;
 const app = auth && root.dataset['articleEditor'] === 'enabled'
@@ -26,7 +26,6 @@ scope.add(app.dispose);
 
 function invalidate(): void {
   generation++;
-  app.lock();
   auth?.invalidate();
   app.render();
 }
@@ -38,7 +37,7 @@ function unauthorized(): void {
   } else if (authPanel) void authPanel.refresh();
 }
 if (authRoot && auth) {
-  authPanel = mountAuth(authRoot, auth, app.render, app.lock);
+  authPanel = mountAuth(authRoot, auth, app.render);
   scope.add(authPanel.dispose);
 }
 if (hostStatus && auth) {

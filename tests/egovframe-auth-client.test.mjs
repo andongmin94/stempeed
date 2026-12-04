@@ -30,6 +30,21 @@ test('disabled endpoint is explicit, not a mock authenticated session', async ()
   assert.equal(client.state.status, 'disabled'); assert.equal(client.canLogin, false);
   await assert.rejects(() => client.login('demo', 'p'), AuthError);
 });
+test('drafts lock with the outgoing session still visible on account change or failed refresh', async () => {
+  let data = member();
+  const outgoing = [];
+  const client = new AuthClient(async () => response(data), 12000, () => outgoing.push(client.editorSession.userId));
+  await client.refresh();
+  await client.refresh();
+  assert.deepEqual(outgoing, []);
+  data = { ...member(), user: { ...member().user, id: 'another' } };
+  await client.refresh();
+  assert.deepEqual(outgoing, ['demo']);
+  data = {};
+  await assert.rejects(() => client.refresh(), AuthError);
+  assert.deepEqual(outgoing, ['demo', 'another']);
+  assert.equal(client.editorSession, undefined);
+});
 test('malformed auth data and HTTP failure clear stale permissions', async () => {
   for (const data of [{}, { authenticated: true, csrf }, { ...member(), csrf: 'x' },
     { ...member(), user: { ...member().user, roles: ['WRONG'] } }]) {

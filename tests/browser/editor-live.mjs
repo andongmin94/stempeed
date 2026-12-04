@@ -48,7 +48,9 @@ export async function exerciseArticleForm(reloaded) {
       find('#rows').children.length === 1 && find(rowButton) && !find(rowButton).disabled);
     stage = 'open_detail';
     find(rowButton).click();
+    if (reloaded) find('#keyword').focus();
     await wait(() => find('#article-title').value === expected && !find('#article-body').disabled);
+    await wait(() => document.activeElement === find(reloaded ? '#keyword' : '#article-title'));
     expectLeaveGuard('clean_article_allows_leave', false);
     if (reloaded) {
       stage = 'persisted_fields';
@@ -90,6 +92,27 @@ export async function exerciseArticleForm(reloaded) {
       body.value = originalBody;
       body.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'historyUndo' }));
       expectLeaveGuard('restored_crlf_body_keeps_baseline', false);
+      stage = 'session_check_during_composition';
+      // Log out from the same origin as another tab, then let the UI discover the expired session.
+      const ended = await fetch('/api/egov/auth/logout', {
+        method: 'POST', headers: { ...headers, 'X-Stempeed-CSRF': session.csrf },
+      });
+      if (!ended.ok) throw new Error(stage);
+      find('#authentication [data-refresh]').click();
+      body.focus();
+      body.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+      const draft = originalBody + ' 한';
+      body.value = draft;
+      body.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true, data: '한' }));
+      await wait(() => find('#authentication').dataset.authState === 'anonymous' && body.value === '' && body.disabled);
+      expectLeaveGuard('hidden_composition_blocks_leave', true);
+      input('#login-id', 'admin');
+      input('#login-password', 'Admin@1234');
+      find('#authentication form').requestSubmit();
+      await wait(() => find('#authentication').dataset.authState === 'authenticated' && body.value === draft &&
+        !find('#article-save').disabled);
+      find('#article-discard').click();
+      await wait(() => body.value === originalBody);
       stage = 'other_account';
       find('#authentication [data-logout]').click();
       await wait(() => find('#authentication').dataset.authState === 'anonymous');

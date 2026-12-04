@@ -42,7 +42,8 @@ export class AuthClient {
   #controller: AbortController | undefined;
   #generation = 0;
   #disposed = false;
-  constructor(readonly fetcher: BoardFetch = (url, init) => fetch(url, init), readonly timeoutMs = 12000) {
+  constructor(readonly fetcher: BoardFetch = (url, init) => fetch(url, init), readonly timeoutMs = 12000,
+    private readonly beforeSessionChange?: () => void) {
     if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120000) throw new RangeError('Invalid timeout');
   }
   get state(): AuthState { return this.#state; }
@@ -57,15 +58,23 @@ export class AuthClient {
   logout(): Promise<void> {
     // Revoke local display immediately. In-flight login cannot restore it later.
     this.#controller?.abort(); this.#controller = undefined; this.#generation++;
-    this.#state = unknown;
+    this.#setSession(unknown, this.#csrf);
     return this.#run('logout');
   }
   invalidate(): void {
     this.#generation++; this.#controller?.abort(); this.#controller = undefined;
-    this.#csrf = undefined; this.#state = unknown;
+    this.#setSession(unknown);
   }
   dispose(): void {
     this.#disposed = true; this.invalidate();
+  }
+  #setSession(state: AuthState, csrf?: string): void {
+    try {
+      // Capture native drafts while their outgoing account can still update its Dataset.
+      if (!this.#disposed && this.#state.user && (this.#state.user.id !== state.user?.id || this.#csrf !== csrf)) {
+        this.beforeSessionChange?.();
+      }
+    } finally { this.#state = state; this.#csrf = csrf; }
   }
   async #run(endpoint: 'session' | 'login' | 'logout', credentials?: { id: string; password: string }): Promise<void> {
     if (this.#disposed) throw new AuthError('disposed');
@@ -86,19 +95,19 @@ export class AuthClient {
       });
       if (!current()) { await response.body?.cancel(); throw new AuthError('disposed'); }
       if (response.status === 404 && endpoint === 'session') {
-        await response.body?.cancel(); this.#state = Object.freeze({ status: 'disabled' }); this.#csrf = undefined; return;
+        await response.body?.cancel(); this.#setSession(Object.freeze({ status: 'disabled' })); return;
       }
       if (!response.ok) { await response.body?.cancel(); throw new AuthError('rejected', response.status); }
       const data: unknown = await readBoardJson(response);
       if (!current()) throw new AuthError('disposed');
       if (endpoint === 'logout') {
         if (record(data)['authenticated'] !== false) throw new AuthError('invalid');
-        this.#state = Object.freeze({ status: 'anonymous' }); this.#csrf = undefined;
+        this.#setSession(Object.freeze({ status: 'anonymous' }));
       } else {
-        const parsed = parseSession(data); this.#state = parsed.state; this.#csrf = parsed.csrf;
+        const parsed = parseSession(data); this.#setSession(parsed.state, parsed.csrf);
       }
     } catch (error) {
-      if (own === this.#generation) { this.#state = unknown; this.#csrf = undefined; }
+      if (own === this.#generation) this.#setSession(unknown);
       throw error instanceof AuthError ? error : new AuthError('network');
     } finally {
       clearTimeout(timer); if (own === this.#generation) this.#controller = undefined;

@@ -159,8 +159,11 @@ export function mountEditor(root: HTMLElement, client: ArticleEditor, onUnauthor
   return {
     async open(ref) {
       if (composing()) { report('dirty'); return; }
+      const doc = root.ownerDocument;
+      const opener = doc.activeElement;
       const outcome = await run('opening', '편집할 게시물을 불러오고 있습니다.', () => client.open(ref));
-      if (!scope.disposed && outcome === 'ready' && !title.disabled) title.focus();
+      if (!scope.disposed && outcome === 'ready' && !title.disabled && doc.hasFocus() && !doc.hidden &&
+        !root.closest('[hidden]') && doc.activeElement === opener) title.focus();
     },
     render,
     finishComposition() {
