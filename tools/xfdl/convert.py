@@ -86,7 +86,7 @@ def convert(source, destination, binding_path):
             markup.append(f'<p id="{key}">{q(node.get("text", ""))}</p>')
         else:
             accepted.add("text")
-            markup.append(f'<button id="{key}" type="button" disabled>{q(node.get("text", key))}</button>')
+            markup.append(f'<button id="{key}" type="button" disabled>{q(node.get("text", ""))}</button>')
         attributes(node, path, accepted)
         children(node, path, [])
 
@@ -114,6 +114,7 @@ def convert(source, destination, binding_path):
     title = q(form.get("titletext") or form.get("id") or "Form")
     page = '\n'.join(['<!doctype html>', '<html lang="ko"><head><meta charset="utf-8">',
                      '<meta name="viewport" content="width=device-width, initial-scale=1">',
+                     '<link rel="stylesheet" href="/preview/screen.css">',
                      f'<title>{title}</title><script type="module" src="/preview/screen.js"></script></head>',
                      f'<body><main><h1>{title}</h1><form {form_attrs}>', *markup, '</form></main></body></html>', ''])
     report = {"source": source.name, "sha256": hashlib.sha256(raw).hexdigest(), "controls": list(controls),

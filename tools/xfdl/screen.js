@@ -26,17 +26,19 @@ const navigation = performance.getEntriesByType('navigation')[0];
 const loadedRevision = navigation?.serverTiming?.find(metric => metric.name === 'screen')?.description;
 let revision = loadedRevision && '"' + loadedRevision + '"';
 let timer;
+let disconnected = false;
 async function checkFile() {
   try {
     const response = await fetch(location.pathname, { method: 'HEAD', cache: 'no-store' });
+    disconnected = false;
     const next = response.headers.get('etag');
     if (response.ok && next) {
       if (revision && revision !== next) { location.reload(); return; }
       revision = next;
     }
   } catch {
-    console.warn('미리보기 서버 연결이 종료됐습니다.');
-    return;
+    if (!disconnected) console.warn('미리보기 서버에 다시 연결할 때까지 기다립니다.');
+    disconnected = true;
   }
   timer = setTimeout(checkFile, 750);
 }

@@ -52,7 +52,7 @@ test('unknown controls have a manual placeholder and legacy script or secret def
   const source = join(dir, 'unmapped.xfdl');
   const output = join(dir, 'out');
   await writeFile(source, '<FDL version="2.1"><Form id="Demo"><Layouts><Layout>' +
-    '<Static id="Note" text="&lt;em&gt;기록&lt;/em&gt;"/><Grid id="Invoices"/>' +
+    '<Static id="Note" text="&lt;em&gt;기록&lt;/em&gt;"/><Static id="Lines" text="Line  A&#10;Line  B"/><Grid id="Invoices"/>' +
     '<Edit id="Secret" password="true" value="synthetic-secret"/><Button id="Run" onclick="oldCode"/>' +
     '</Layout></Layouts><Script>oldCode()</Script></Form></FDL>');
   await convert(source, output);
@@ -63,15 +63,17 @@ test('unknown controls have a manual placeholder and legacy script or secret def
   assert.ok(report.manual.some(item => item.path === 'Layout/Edit#Secret' && item.item.startsWith('@value omitted')));
   assert.doesNotMatch(JSON.stringify(report), /synthetic-secret/);
   assert.match(html, /&lt;em&gt;기록&lt;\/em&gt;/);
+  assert.match(html, /id="Lines">Line  A\r?\nLine  B<\/p>/);
+  assert.match(html, /<link rel="stylesheet" href="\/preview\/screen\.css">/);
   assert.match(html, /id="Secret" type="password" value=""/);
-  assert.match(html, /id="Run" type="button" disabled/);
+  assert.match(html, /<button id="Run" type="button" disabled><\/button>/);
   assert.doesNotMatch(html, /synthetic-secret|oldCode/);
   await assert.rejects(convert(source, join(dir, 'bad'), '--binding', mapping));
   await writeFile(source, '<!DOCTYPE FDL><FDL version="2.1"/>');
   await assert.rejects(convert(source, join(dir, 'dtd')));
 });
 
-test('the preview serves only its selected HTML and fixed module, and detects saved changes', async t => {
+test('the preview serves its selected HTML, fixed assets and saved revisions', async t => {
   const dir = await temp(t);
   const screen = join(dir, 'draft.html');
   await writeFile(screen, '<title>초안</title>');
@@ -91,6 +93,9 @@ test('the preview serves only its selected HTML and fixed module, and detects sa
   assert.notEqual(changed.headers.get('etag'), first.headers.get('etag'));
   assert.equal(await changed.text(), '<title>저장한 값</title>');
   assert.equal((await fetch(url + '/preview/screen.js')).status, 200);
+  const css = await fetch(url + '/preview/screen.css');
+  assert.match(css.headers.get('content-type'), /^text\/css/);
+  assert.match(await css.text(), /white-space:\s*pre-wrap/);
   assert.equal((await fetch(url + '/preview/conversion.json')).status, 404);
   assert.equal((await fetch(url + '/preview/?file=other.html')).status, 404);
   assert.equal((await fetch(url + '/preview/', { method: 'POST' })).status, 405);

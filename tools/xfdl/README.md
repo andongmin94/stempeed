@@ -14,9 +14,9 @@ npm run preview:screen
 
 | 원본 | 변환 결과 |
 | --- | --- |
-| `Static`의 ID와 텍스트 | 단락 |
+| `Static`의 ID와 텍스트 | 원래 줄바꿈과 연속 공백을 표시하는 단락 |
 | `Edit`의 ID, 접근성 레이블, 값, 양의 최대 길이 | 레이블과 한 줄 입력란. 비밀번호 입력란의 초기값은 비운다. |
-| `Button`의 ID와 텍스트 | 버튼. 검토한 조회 매핑을 지정하면 폼 제출을 활성화한다. |
+| `Button`의 ID와 텍스트 | 원래 캡션을 표시하고 빈 캡션도 유지한다. 검토한 조회 매핑을 지정하면 폼 제출을 활성화한다. |
 | 다른 컴포넌트 | 원본 위치에 수동 이전 표시 |
 | 위치·크기·스타일, 추가 Layout, Dataset·바인딩·이벤트·스크립트 | `conversion.json`에서 검토할 원본 요소나 속성 확인 |
 
@@ -27,6 +27,7 @@ npm run preview:screen
 ## IDE에서 같은 화면 편집
 
 프로젝트 루트를 열고 위 변환을 한 번 실행한다. 두 IDE 모두 같은 `screen.html`을 편집하고 같은 미리보기 서버를 실행한다.
+서버를 같은 주소에서 다시 시작하면 열린 탭이 중단 중에 저장한 변경도 읽는다. 기존 변환물을 직접 편집한 경우에는 `<head>`에 `<link rel="stylesheet" href="/preview/screen.css">`를 추가하면 원래 줄바꿈과 공백이 표시된다.
 
 - **VS Code**에서 명령 팔레트의 **Tasks: Run Task**를 선택하고 **Stempeed Screen Preview**를 실행한다. **Browser: Open Integrated Browser**에서 미리보기 주소를 열면 편집기와 나란히 확인할 수 있다. [VS Code 작업 안내](https://code.visualstudio.com/docs/debugtest/tasks) · [내장 브라우저 안내](https://code.visualstudio.com/docs/debugtest/integrated-browser)
 - **IntelliJ IDEA**에서 Node.js와 npm을 설정하고 실행 구성 **Stempeed Screen Preview**를 선택해 실행한다. 실행 창의 미리보기 주소를 연다. [IntelliJ IDEA npm 실행 구성](https://www.jetbrains.com/help/idea/run-debug-configuration-npm.html)

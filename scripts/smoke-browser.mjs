@@ -25,19 +25,30 @@ const file = join(dir, 'screen.html');
 const page = heading => '<!doctype html><html><head><script type="module" src="/preview/screen.js"></script></head>' +
   '<body><h1>' + heading + '</h1></body></html>';
 const preview = createEgovDevServer({ previewScreen: file });
+let loads = 0;
+let droppedPolls = 0;
 let saved = false;
 preview.prependListener('request', request => {
-  if (request.url === '/preview/' && request.method === 'HEAD' && !saved) {
+  if (request.url !== '/preview/') return;
+  if (request.method === 'GET') loads++;
+  if (request.method !== 'HEAD') return;
+  if (!saved) {
     writeFileSync(file, page('First save'));
     saved = true;
+  } else if (loads === 2 && droppedPolls < 5) {
+    // This document is already open when the IDE preview loses its connection.
+    if (droppedPolls === 0) writeFileSync(file, page('Saved while disconnected'));
+    droppedPolls++;
+    request.socket.destroy();
   }
 });
 try {
   await writeFile(file, page('Original'));
   await new Promise((resolve, reject) => { preview.once('error', reject); preview.listen(0, '127.0.0.1', resolve); });
   const result = await chromeDump('http://127.0.0.1:' + preview.address().port + '/preview/');
-  assert.ok(saved && result.html.includes('<h1>First save</h1>'), 'Initial preview must reload the first saved edit');
-  console.log('XFDL first-save preview reloaded; ' + result.version);
+  assert.ok(saved && loads >= 3 && droppedPolls === 5 && result.html.includes('<h1>Saved while disconnected</h1>'),
+    'Preview must reload the first edit, resume polling after disconnection, and show the edit saved offline');
+  console.log('XFDL preview reloaded first save and the edit saved during disconnection; ' + result.version);
 } finally {
   await new Promise(resolve => { preview.closeAllConnections(); preview.close(resolve); });
   await rm(dir, { recursive: true, force: true });

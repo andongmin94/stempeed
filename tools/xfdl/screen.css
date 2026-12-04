@@ -1,0 +1,5 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Static controls are the direct child paragraphs with an ID in the converted form. */
+form > p[id] {
+  white-space: pre-wrap;
+}
