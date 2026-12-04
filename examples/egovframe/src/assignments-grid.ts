@@ -217,7 +217,12 @@ export function mountAssignmentGrid(root: HTMLElement, scope: Scope,
     if (hadError) changed();
   }
   listen(scope, grid, 'click', event => { if (event instanceof MouseEvent) choose(event); });
-  listen(scope, grid, 'dblclick', event => { if (event.target !== field) begin(); });
+  listen(scope, grid, 'dblclick', event => {
+    const target = event.target;
+    if (!(target instanceof Element) || field.contains(target)) return;
+    const cell = target.closest('[data-column]');
+    if (cell?.id === grid.getAttribute('aria-activedescendant')) begin();
+  });
   listen(scope, grid, 'keydown', event => {
     if (!(event instanceof KeyboardEvent) || event.target === field || isCompositionKey(event, input.composing)) return;
     if ((event.key === 'Enter' || event.key === 'F2') && rows.length) { event.preventDefault(); begin(); return; }

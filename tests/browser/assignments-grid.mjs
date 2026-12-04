@@ -181,6 +181,16 @@ export async function exerciseAssignmentsGrid() {
     clipboard(grid, 'paste', '12\r\n13');
     clipboard(grid, 'paste', hours);
     verify(rows[2].estimatedHours === 7 && rows[3].estimatedHours === null);
+    stage = 'double_click_cell_only';
+    const heading = get('.assignments-header [role="columnheader"]');
+    const previousCell = get('#assignments-cell-2-estimatedHours');
+    previousCell.click();
+    heading.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    verify(!get('#assignments-cell-input'));
+    previousCell.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    const clickedEditor = get('#assignments-cell-input');
+    verify(document.activeElement === clickedEditor && clickedEditor.getAttribute('aria-label') === '2번 예상 시간');
+    key(clickedEditor, 'Escape');
     return { pass: true, checks, stage: 'complete', total, rendered, milliseconds: performance.now() - start };
   } catch {
     return { pass: false, checks, stage };

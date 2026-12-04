@@ -152,6 +152,34 @@ export async function exerciseAssignmentFiles() {
     const literals = await parseAssignmentsWorkbook(writeWorkbookPackage(styled));
     expect(!literals.issues.length && literals.rows.every(row => row.estimatedHours === 1));
 
+    stage = 'duration_and_styled_blanks';
+    const timed = new Map(styled);
+    timed.set('xl/styles.xml', '<styleSheet xmlns="' + ns + '">' +
+      '<numFmts count="2"><numFmt numFmtId="165" formatCode="[h]:mm"/>' +
+      '<numFmt numFmtId="166" formatCode="0&quot; hours [h]&quot;"/></numFmts>' +
+      '<cellXfs count="4"><xf numFmtId="0"/><xf numFmtId="165"/><xf numFmtId="46"/>' +
+      '<xf numFmtId="166"/></cellXfs></styleSheet>');
+    const timeSheet = styled.get(paths[4]).replace('r="C2" s="3"', 'r="C2" s="1"').replace('r="C3" s="4"', 'r="C3" s="2"');
+    timed.set(paths[4], timeSheet);
+    submit(writeWorkbookPackage(timed));
+    await wait(() => !picker.disabled && issueList.children.length === 2);
+    expect(['C2', 'C3'].every((address, index) => issueList.children[index].textContent.startsWith(address) &&
+      issueList.children[index].textContent.includes('기간 서식')) && apply.disabled);
+
+    const blanks = Array.from({ length: 1000 }, (_, index) => {
+      const number = index + 4;
+      return '<row r="' + number + '"><c r="C' + number + '" s="1" t="n"/></row>';
+    }).join('');
+    timed.set(paths[4], timeSheet.replace('r="C2" s="1"', 'r="C2" s="3"').replace('r="C3" s="2"', 'r="C3" s="3"')
+      .replace('</sheetData>', blanks + '</sheetData>'));
+    const emptyStyled = await parseAssignmentsWorkbook(writeWorkbookPackage(timed));
+    expect(!emptyStyled.issues.length && emptyStyled.rows.length === 2 && emptyStyled.rows.every(row => row.estimatedHours === 1));
+    const tooMany = Array.from({ length: 1001 }, (_, index) => ({ ...initial[0], id: index + 1 }));
+    let refusedRows = false;
+    try { await parseAssignmentsWorkbook(createAssignmentsWorkbook(tooMany)); }
+    catch (error) { refusedRows = error.message.includes('최대 1000건'); }
+    expect(refusedRows);
+
     stage = 'local_field_merge';
     const localName = '파일과 다른 셀에서 이어갈 업무';
     editCell(1, 'taskName', localName);

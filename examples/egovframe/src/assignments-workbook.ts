@@ -115,7 +115,7 @@ export async function parseAssignmentsWorkbook(buffer: ArrayBuffer): Promise<Imp
     shared = children(requireXml(await archive.read('xl/sharedStrings.xml'), spreadsheet, 'sst'), 'si').map(stringValue);
   }
   const styleRel = entries.find(item => item.getAttribute('Type') === stylesType);
-  const percentStyles = new Set<string>();
+  const hourFormatIssues = new Map<string, string>();
   if (styleRel) {
     const target = styleRel.getAttribute('Target') ?? '';
     if (styleRel.getAttribute('TargetMode') === 'External' || !/^(?:\/xl\/)?styles\.xml$/i.test(target)) {
@@ -123,22 +123,26 @@ export async function parseAssignmentsWorkbook(buffer: ArrayBuffer): Promise<Imp
     }
     const styles = requireXml(await archive.read('xl/styles.xml'), spreadsheet, 'styleSheet');
     const percentFormats = new Set(['9', '10']);
+    const dateTimeFormats = new Set(['14', '15', '16', '17', '18', '19', '20', '21', '22', '45', '46', '47']);
     for (const format of children(child(styles, 'numFmts') ?? styles, 'numFmt')) {
       const id = format.getAttribute('numFmtId');
-      // Only an unescaped percent token scales the cell value.
-      const code = format.getAttribute('formatCode')?.replace(/"[^"]*"|\\.|[_*].|\[[^\]]*\]/g, '');
-      if (id && code?.includes('%')) percentFormats.add(id);
+      if (!id) continue;
+      const code = (format.getAttribute('formatCode') ?? '').replace(/"[^"]*"|\\.|[_*]./g, '');
+      const unbracketed = code.replace(/\[[^\]]*\]/g, '');
+      if (unbracketed.includes('%')) percentFormats.add(id);
+      if (/\[(?:h+|m+|s+)\]/i.test(code) || /[ymdhs]/i.test(unbracketed)) dateTimeFormats.add(id);
     }
     children(child(styles, 'cellXfs') ?? styles, 'xf').forEach((style, index) => {
-      if (percentFormats.has(style.getAttribute('numFmtId') ?? '0')) percentStyles.add(String(index));
+      const id = style.getAttribute('numFmtId') ?? '0';
+      if (percentFormats.has(id)) hourFormatIssues.set(String(index), '백분율 대신 0~999 사이의 정수 시간으로 입력하세요.');
+      if (dateTimeFormats.has(id)) hourFormatIssues.set(String(index), '날짜·시각·기간 서식 대신 0~999 사이의 정수 시간으로 입력하세요.');
     });
   }
   const sheetData = child(sheet, 'sheetData');
   if (!sheetData) throw new Error('시트에 표 데이터가 없습니다.');
   const rowElements = children(sheetData, 'row');
-  if (!rowElements.length || rowElements.length > maxAssignmentRows + 1) {
-    throw new Error('제목 행과 최대 ' + maxAssignmentRows + '건의 업무만 가져올 수 있습니다.');
-  }
+  if (!rowElements.length) throw new Error('시트에 제목 행이 없습니다.');
+  let dataRows = 0;
   const rows: WorkbookRow[] = [];
   const issues: WorkbookIssue[] = [];
   const issue = (cell: string, message: string): void => { issues.push({ cell, message }); };
@@ -166,8 +170,9 @@ export async function parseAssignmentsWorkbook(buffer: ArrayBuffer): Promise<Imp
       if (value.type === 'formula') issue(reference, '수식 대신 값을 입력하세요.');
       else if (value.type === 'invalid') issue(reference, '지원되는 텍스트 또는 숫자 셀을 사용하세요.');
       else if (!columns.includes(column) && value.type !== 'blank') issue(reference, '양식의 A~D 열을 사용하세요.');
-      else if (column === 'C' && number > 1 && value.type === 'number' && percentStyles.has(cell.getAttribute('s') ?? '0')) {
-        issue(reference, '백분율 대신 0~999 사이의 정수 시간으로 입력하세요.');
+      else if (column === 'C' && number > 1 && value.type === 'number') {
+        const formatIssue = hourFormatIssues.get(cell.getAttribute('s') ?? '0');
+        if (formatIssue) issue(reference, formatIssue);
       }
     }
     if (number === 1) {
@@ -181,6 +186,9 @@ export async function parseAssignmentsWorkbook(buffer: ArrayBuffer): Promise<Imp
       continue;
     }
     if (issues.length === previousIssues && [...cells.values()].every(value => value.type === 'blank')) continue;
+    if (++dataRows > maxAssignmentRows) {
+      throw new Error('제목 행과 최대 ' + maxAssignmentRows + '건의 업무만 가져올 수 있습니다.');
+    }
     const id = cells.get('A');
     const task = cells.get('B');
     const hours = cells.get('C');
