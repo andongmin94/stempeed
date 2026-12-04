@@ -39,7 +39,7 @@ export class GridSelection {
 }
 
 export function encodeGridText(matrix: readonly (readonly string[])[]): string {
-  return matrix.map(row => row.map(value => /["\t\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value).join('\t')).join('\r\n');
+  return matrix.map(row => row.map(value => (row.length === 1 && !value) || /["\t\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value).join('\t')).join('\r\n');
 }
 
 /** Accept rectangular TSV, including the CSV quoting convention used by spreadsheets. */

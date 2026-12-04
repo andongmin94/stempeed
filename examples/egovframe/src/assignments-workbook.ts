@@ -10,6 +10,7 @@ const office = 'http://schemas.openxmlformats.org/officeDocument/2006/relationsh
 const relationships = 'http://schemas.openxmlformats.org/package/2006/relationships';
 const worksheetType = office + '/worksheet';
 const stringType = office + '/sharedStrings';
+const stylesType = office + '/styles';
 const escapedSequence = /_x([0-9a-f]{4})_/gi;
 const invalidText = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g;
 const plainXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
@@ -22,7 +23,7 @@ const escapeXml = (value: string): string => value.replaceAll('&', '&amp;').repl
   .replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 const importText = (value: string): string =>
   value.replace(escapedSequence, (_, code: string) => String.fromCharCode(Number.parseInt(code, 16)));
-const exportText = (value: string): string => escapeXml(value.replace(escapedSequence, match => '_x005F_' + match.slice(1))
+const exportText = (value: string): string => escapeXml(value.replace(/_(?=x[0-9a-f]{4}_)/gi, '_x005F_')
   .replace(invalidText, char => '_x' + char.charCodeAt(0).toString(16).padStart(4, '0') + '_'))
   .replaceAll('\r', '&#13;');
 
@@ -113,6 +114,25 @@ export async function parseAssignmentsWorkbook(buffer: ArrayBuffer): Promise<Imp
     }
     shared = children(requireXml(await archive.read('xl/sharedStrings.xml'), spreadsheet, 'sst'), 'si').map(stringValue);
   }
+  const styleRel = entries.find(item => item.getAttribute('Type') === stylesType);
+  const percentStyles = new Set<string>();
+  if (styleRel) {
+    const target = styleRel.getAttribute('Target') ?? '';
+    if (styleRel.getAttribute('TargetMode') === 'External' || !/^(?:\/xl\/)?styles\.xml$/i.test(target)) {
+      throw new Error('셀 서식 구조가 올바르지 않습니다.');
+    }
+    const styles = requireXml(await archive.read('xl/styles.xml'), spreadsheet, 'styleSheet');
+    const percentFormats = new Set(['9', '10']);
+    for (const format of children(child(styles, 'numFmts') ?? styles, 'numFmt')) {
+      const id = format.getAttribute('numFmtId');
+      // Only an unescaped percent token scales the cell value.
+      const code = format.getAttribute('formatCode')?.replace(/"[^"]*"|\\.|[_*].|\[[^\]]*\]/g, '');
+      if (id && code?.includes('%')) percentFormats.add(id);
+    }
+    children(child(styles, 'cellXfs') ?? styles, 'xf').forEach((style, index) => {
+      if (percentFormats.has(style.getAttribute('numFmtId') ?? '0')) percentStyles.add(String(index));
+    });
+  }
   const sheetData = child(sheet, 'sheetData');
   if (!sheetData) throw new Error('시트에 표 데이터가 없습니다.');
   const rowElements = children(sheetData, 'row');
@@ -146,6 +166,9 @@ export async function parseAssignmentsWorkbook(buffer: ArrayBuffer): Promise<Imp
       if (value.type === 'formula') issue(reference, '수식 대신 값을 입력하세요.');
       else if (value.type === 'invalid') issue(reference, '지원되는 텍스트 또는 숫자 셀을 사용하세요.');
       else if (!columns.includes(column) && value.type !== 'blank') issue(reference, '양식의 A~D 열을 사용하세요.');
+      else if (column === 'C' && number > 1 && value.type === 'number' && percentStyles.has(cell.getAttribute('s') ?? '0')) {
+        issue(reference, '백분율 대신 0~999 사이의 정수 시간으로 입력하세요.');
+      }
     }
     if (number === 1) {
       columns.forEach((column, i) => {

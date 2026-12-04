@@ -170,6 +170,17 @@ export async function exerciseAssignmentsGrid() {
     verify(canvas.clientHeight === officeHeight * total &&
       grid.getAttribute('aria-activedescendant') === `assignments-cell-${total}-estimatedHours` &&
       Math.abs(last.getBoundingClientRect().bottom - viewport.getBoundingClientRect().bottom) < 1);
+    stage = 'clipboard_single_column_blank';
+    key(grid, 'Home', { ctrlKey: true });
+    key(grid, 'ArrowRight');
+    clipboard(grid, 'paste', '7');
+    key(grid, 'ArrowDown', { shiftKey: true });
+    const hours = clipboard(grid, 'copy');
+    verify(hours === '7\r\n""');
+    get('#assignments-cell-3-estimatedHours').click();
+    clipboard(grid, 'paste', '12\r\n13');
+    clipboard(grid, 'paste', hours);
+    verify(rows[2].estimatedHours === 7 && rows[3].estimatedHours === null);
     return { pass: true, checks, stage: 'complete', total, rendered, milliseconds: performance.now() - start };
   } catch {
     return { pass: false, checks, stage };

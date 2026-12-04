@@ -33,6 +33,9 @@ test('rectangle clipboard text preserves empty, quoted and multiline cells', () 
   assert.deepEqual(decodeGridText(encodeGridText(rows)), rows);
   assert.deepEqual(decodeGridText('name\t3\r\nmore\t\r\n'), [['name', '3'], ['more', '']]);
   assert.deepEqual(decodeGridText(''), [['']]);
+  for (const singleColumn of [[['']], [['7'], ['']], [[''], ['7'], ['']]]) {
+    assert.deepEqual(decodeGridText(encodeGridText(singleColumn)), singleColumn);
+  }
   assert.equal(decodeGridText('name\t1\nmissing-field'), undefined);
   assert.equal(decodeGridText('"unfinished\t1'), undefined);
   assert.equal(decodeGridText('"quoted"trailing\t1'), undefined);

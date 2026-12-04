@@ -27,7 +27,7 @@ function deflatedArchive(xml, declaredLength = Buffer.byteLength(xml)) {
 test('assignment workbook exports actual OPC parts, exact textual keys and numeric hours', async () => {
   const book = createAssignmentsWorkbook([
     { id: 9007199254740991, taskName: ' =1+1 & <수정> _X0001_ \r\n끝 ', estimatedHours: 0, version: '9223372036854775807' },
-    { id: 2, taskName: '빈 시간', estimatedHours: null, version: '0' },
+    { id: 2, taskName: '빈 시간 _x0041_x0042_', estimatedHours: null, version: '0' },
   ]);
   const zip = openWorkbookPackage(book);
   assert.match(await zip.read('[Content_Types].xml'), /spreadsheetml\.sheet\.main\+xml/);
@@ -39,6 +39,7 @@ test('assignment workbook exports actual OPC parts, exact textual keys and numer
   assert.match(cells, /r="B2" t="inlineStr"><is><t xml:space="preserve"> =1\+1 &amp; &lt;수정&gt; _x005F_X0001_ &#13;\n끝 /);
   assert.match(cells, /r="C2" t="n"><v>0<\/v>/);
   assert.match(cells, /r="D2" t="inlineStr"><is><t xml:space="preserve">9223372036854775807/);
+  assert.match(cells, /빈 시간 _x005F_x0041_x005F_x0042_/);
   assert.doesNotMatch(cells, /r="C3"|<f[ >]/);
 });
 

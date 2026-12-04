@@ -17,6 +17,15 @@ export async function exerciseAssignmentFiles() {
     input.value = value;
     input.dispatchEvent(new Event('input', { bubbles: true }));
   }
+  function editCell(id, column, value, commit = true) {
+    const key = (target, key) => target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    cell(id, column).click();
+    key(get('#assignments-grid'), 'F2');
+    const field = get('#assignments-cell-input');
+    change(field, value);
+    if (commit) key(field, 'Enter');
+    return field;
+  }
   async function database() {
     const headers = { 'X-Stempeed-Request': '1' };
     const session = await fetch('/api/egov/auth/session', { headers });
@@ -41,6 +50,7 @@ export async function exerciseAssignmentFiles() {
   const createUrl = URL.createObjectURL;
   const clickLink = HTMLAnchorElement.prototype.click;
   const print = window.print;
+  const readFile = File.prototype.arrayBuffer;
   try {
     await wait(() => get('#authentication')?.dataset.authState === 'anonymous');
     const denied = await fetch('/api/egov/auth/assignments', { headers: { 'X-Stempeed-Request': '1' } });
@@ -112,10 +122,56 @@ export async function exerciseAssignmentFiles() {
       picker.files = data.files;
       picker.dispatchEvent(new Event('change'));
     };
+    const overlapping = '표 _x0041_x0042_x0043_ / _X0001_';
+    const roundtrip = await parseAssignmentsWorkbook(createAssignmentsWorkbook([{ ...initial[0], taskName: overlapping }]));
+    expect(!roundtrip.issues.length && roundtrip.rows[0].taskName === overlapping);
     submit(writeWorkbookPackage(invalid));
     await wait(() => !picker.disabled && issueList.children.length === 2);
     expect(issueList.children[0].textContent.startsWith('B2') && issueList.children[1].textContent.startsWith('C2') &&
       apply.disabled && cell(1, 'taskName').textContent === initial[0].taskName);
+
+    stage = 'fraction_style_errors';
+    const styled = new Map(parts);
+    const ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+    styled.set(paths[3], parts.get(paths[3]).replace('</Relationships>',
+      '<Relationship Id="style" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'));
+    styled.set(paths[0], parts.get(paths[0]).replace('</Types>',
+      '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'));
+    styled.set('xl/styles.xml', '<styleSheet xmlns="' + ns + '">' +
+      '<numFmts count="3"><numFmt numFmtId="165" formatCode="0.000%"/>' +
+      '<numFmt numFmtId="166" formatCode="0&quot;%&quot;"/><numFmt numFmtId="167" formatCode="0&#92;%"/></numFmts>' +
+      '<cellXfs count="5"><xf numFmtId="0"/><xf numFmtId="9"/><xf numFmtId="165"/>' +
+      '<xf numFmtId="166"/><xf numFmtId="167"/></cellXfs></styleSheet>');
+    styled.set(paths[4], worksheet.replace('<c r="C2" t="n"><v>0</v></c>', '<c r="C2" s="1" t="n"><v>1</v></c>')
+      .replace('<c r="D3"', '<c r="C3" s="2" t="n"><v>1</v></c><c r="D3"'));
+    submit(writeWorkbookPackage(styled));
+    await wait(() => !picker.disabled && issueList.children.length === 2);
+    expect(['C2', 'C3'].every((address, index) => issueList.children[index].textContent.startsWith(address) &&
+      issueList.children[index].textContent.includes('백분율')) && apply.disabled);
+    styled.set(paths[4], styled.get(paths[4]).replace('r="C2" s="1"', 'r="C2" s="3"').replace('r="C3" s="2"', 'r="C3" s="4"'));
+    const literals = await parseAssignmentsWorkbook(writeWorkbookPackage(styled));
+    expect(!literals.issues.length && literals.rows.every(row => row.estimatedHours === 1));
+
+    stage = 'local_field_merge';
+    const localName = '파일과 다른 셀에서 이어갈 업무';
+    editCell(1, 'taskName', localName);
+    submit(createAssignmentsWorkbook([{ ...initial[0], estimatedHours: 0 }]));
+    await wait(() => !apply.disabled);
+    apply.click();
+    expect(cell(1, 'taskName').textContent === localName && cell(1, 'estimatedHours').textContent === '0');
+    submit(createAssignmentsWorkbook([{ ...initial[0], taskName: '같은 셀의 다른 파일 수정' }]));
+    await wait(() => !picker.disabled && issueList.children.length === 1);
+    expect(issueList.children[0].textContent.startsWith('B2') && apply.disabled &&
+      cell(1, 'taskName').textContent === localName && cell(1, 'estimatedHours').textContent === '0');
+    // A field changed after preview is checked again before applying any workbook rows.
+    submit(createAssignmentsWorkbook([{ ...initial[1], estimatedHours: 16 }]));
+    await wait(() => !apply.disabled);
+    editCell(2, 'estimatedHours', '18');
+    apply.click();
+    expect(apply.disabled && issueList.children[0].textContent.startsWith('C2') &&
+      cell(2, 'estimatedHours').textContent === '18');
+    get('#assignments-discard').click();
+    expect(cell(1, 'taskName').textContent === initial[0].taskName && JSON.stringify(await database()) === JSON.stringify(initial));
 
     stage = 'scope_and_version_errors';
     submit(createAssignmentsWorkbook([
@@ -191,10 +247,39 @@ export async function exerciseAssignmentFiles() {
         get('#authentication')?.dataset.authState === 'anonymous');
       expect(workbooks === 2 && downloads === 2 && prints === 1 && !get('.assignments-print'));
     }
+    stage = 'edit_during_file_read';
+    await wait(() => !get('[data-login]').disabled);
+    change(get('#login-id'), 'user');
+    change(get('#login-password'), 'User@1234');
+    get('#authentication form').requestSubmit();
+    await wait(() => !filesPanel.hidden && !picker.disabled && !!cell(1, 'taskName'));
+    let resumeFile;
+    File.prototype.arrayBuffer = async function () {
+      const bytes = await readFile.call(this);
+      if (this.name === '업무 배정표.xlsx') await new Promise(resolve => { resumeFile = resolve; });
+      return bytes;
+    };
+    // Only row 2 is in the workbook, while an older row 1 draft is still in its native editor.
+    submit(createAssignmentsWorkbook([{ ...saved[1], estimatedHours: 8 }]));
+    await wait(() => !!resumeFile);
+    const duringRead = '파일을 읽는 동안 입력한 초안';
+    editCell(1, 'taskName', duringRead, false);
+    const headers = { 'X-Stempeed-Request': '1', 'Content-Type': 'application/json' };
+    headers['X-Stempeed-CSRF'] = (await (await fetch('/api/egov/auth/session', { headers })).json()).csrf;
+    const competing = await fetch('/api/egov/auth/assignments', {
+      method: 'PATCH', headers, body: JSON.stringify({ changes: [{ ...saved[0], taskName: '경쟁 저장 이름' }] }),
+    });
+    expect(competing.ok);
+    const serverRow = (await competing.json()).rows[0];
+    resumeFile();
+    await wait(() => assignmentPanel.dataset.assignmentsState === 'reconcile' && !picker.disabled);
+    expect(apply.disabled && get('#assignments-save').disabled && !get('#assignments-comparison').hidden &&
+      cell(1, 'taskName').textContent === duringRead && (await database())[0].version === serverRow.version);
     return { pass: true, checks, stage: 'complete' };
   } catch {
     return { pass: false, checks, stage };
   } finally {
+    File.prototype.arrayBuffer = readFile;
     window.fetch = fetchScope;
     URL.createObjectURL = createUrl;
     HTMLAnchorElement.prototype.click = clickLink;

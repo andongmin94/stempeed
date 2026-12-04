@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Scope } from '../../../packages/core/dist/index.js';
-import type { AssignmentEdit, AssignmentRow, AssignmentsClient, AssignmentsOutcome } from './assignments-client.js';
+import type { AssignmentEdit, AssignmentPatch, AssignmentRow, AssignmentsClient, AssignmentsOutcome } from './assignments-client.js';
 import { createAssignmentsWorkbook, parseAssignmentsWorkbook, type WorkbookIssue, type WorkbookRow } from './assignments-workbook.js';
 import { element, listen } from './form-input.js';
 import { maxWorkbookBytes } from './xlsx-package.js';
@@ -13,6 +13,8 @@ interface AssignmentFileActions {
 }
 
 const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const importFields = [['taskName', 'B'], ['estimatedHours', 'C']] as const;
+interface WorkbookRevision extends AssignmentEdit { readonly row: WorkbookRow }
 
 export function mountAssignmentFiles(root: HTMLElement, scope: Scope, client: AssignmentsClient, actions: AssignmentFileActions) {
   const toolbar = element(root, '#assignments-files');
@@ -24,7 +26,7 @@ export function mountAssignmentFiles(root: HTMLElement, scope: Scope, client: As
   const issues = element(toolbar, '#assignments-files-issues');
   let pending: {
     session: ReturnType<AssignmentsClient['session']>;
-    revisions: readonly { row: WorkbookRow; current: AssignmentRow }[];
+    revisions: readonly WorkbookRevision[];
   } | undefined;
   let busy = false;
   let report: HTMLElement | undefined;
@@ -71,18 +73,33 @@ export function mountAssignmentFiles(root: HTMLElement, scope: Scope, client: As
     render();
   }
 
-  function checkRevisions(rows: readonly WorkbookRow[]): { revisions: NonNullable<typeof pending>['revisions']; errors: WorkbookIssue[] } {
+  function checkRevisions(rows: readonly WorkbookRow[], reviewed?: ReadonlyMap<number, AssignmentPatch>):
+    { revisions: WorkbookRevision[]; errors: WorkbookIssue[] } {
     const visible = new Map(client.rows.map(row => [row.id, row]));
-    const revisions = [];
+    const baseline = new Map(client.baselineRows.map(row => [row.id, row]));
+    const revisions: WorkbookRevision[] = [];
     const errors: WorkbookIssue[] = [];
     for (const row of rows) {
       const current = visible.get(row.id);
-      if (!current) errors.push({ cell: 'A' + row.sheetRow, message: '현재 계정의 조회 범위에 이 배정 ID가 없습니다.' });
-      else if (row.version !== current.version) {
-        errors.push({ cell: 'D' + row.sheetRow, message: '서버의 버전이 바뀌었습니다. 다시 내보낸 파일을 사용하세요.' });
-      } else if (row.taskName !== current.taskName || row.estimatedHours !== current.estimatedHours) {
-        revisions.push({ row, current });
+      const original = baseline.get(row.id);
+      if (!current || !original) {
+        errors.push({ cell: 'A' + row.sheetRow, message: '현재 계정의 조회 범위에 이 배정 ID가 없습니다.' });
+        continue;
       }
+      if (row.version !== original.version) {
+        errors.push({ cell: 'D' + row.sheetRow, message: '서버의 버전이 바뀌었습니다. 다시 내보낸 파일을 사용하세요.' });
+        continue;
+      }
+      const patch: AssignmentPatch = {};
+      for (const [field, column] of importFields) {
+        if (reviewed && !Object.hasOwn(reviewed.get(row.id) ?? {}, field)) continue;
+        const fromFile = row[field];
+        if (fromFile === original[field] || fromFile === current[field]) continue;
+        if (current[field] !== original[field]) {
+          errors.push({ cell: column + row.sheetRow, message: '파일과 화면에서 같은 셀을 다르게 수정했습니다.' });
+        } else Object.assign(patch, { [field]: fromFile });
+      }
+      if (Object.keys(patch).length) revisions.push({ id: row.id, row, patch });
     }
     return { revisions, errors };
   }
@@ -111,6 +128,10 @@ export function mountAssignmentFiles(root: HTMLElement, scope: Scope, client: As
       if (!stillCurrent()) return;
       if (workbook.issues.length) {
         display('변경을 적용하지 않았습니다. 아래 셀을 수정하세요.', workbook.issues);
+        return;
+      }
+      if (!actions.commitInput()) {
+        display('편집 중인 입력을 확인한 뒤 파일을 다시 선택하세요.');
         return;
       }
       const refresh = client.refresh();
@@ -146,23 +167,14 @@ export function mountAssignmentFiles(root: HTMLElement, scope: Scope, client: As
     if (!pending || pending.session !== session || !sameSession() || !client.canSubmit || !actions.commitInput()) return;
     const previous = pending;
     pending = undefined;
-    const { revisions, errors } = checkRevisions(previous.revisions.map(edit => edit.row));
-    const reviewed = new Map(previous.revisions.map(edit => [edit.row.id, edit.current]));
-    for (const { row, current } of revisions) {
-      const original = reviewed.get(row.id);
-      if (current.taskName !== original?.taskName || current.estimatedHours !== original.estimatedHours) {
-        errors.push({ cell: 'B' + row.sheetRow + ':C' + row.sheetRow, message: '검토한 뒤 표의 값이 변경되었습니다.' });
-      }
-    }
-    const edits: AssignmentEdit[] = revisions.map(({ row }) => ({
-      id: row.id, patch: { taskName: row.taskName, estimatedHours: row.estimatedHours },
-    }));
-    if (errors.length || !client.editMany(edits)) {
+    const reviewed = new Map(previous.revisions.map(({ id, patch }) => [id, patch]));
+    const { revisions, errors } = checkRevisions(previous.revisions.map(edit => edit.row), reviewed);
+    if (errors.length || !client.editMany(revisions)) {
       display('변경을 적용하지 않았습니다. 파일을 다시 확인하세요.', errors);
       render();
       return;
     }
-    display(edits.length ? edits.length + '건을 배정표에 적용했습니다. 배정표 저장을 눌러 서버에 저장하세요.'
+    display(revisions.length ? revisions.length + '건을 배정표에 적용했습니다. 배정표 저장을 눌러 서버에 저장하세요.'
       : '적용할 변경이 없습니다.');
     actions.report(client.dirty ? 'dirty' : 'ready');
   });

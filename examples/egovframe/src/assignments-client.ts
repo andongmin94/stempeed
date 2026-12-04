@@ -85,6 +85,7 @@ export class AssignmentsClient {
   }
 
   get rows(): readonly AssignmentRow[] { return Object.freeze(this.visible ? this.#values() : []); }
+  get baselineRows(): readonly AssignmentRow[] { return Object.freeze(this.visible ? this.#baseline() : []); }
   get remote(): readonly AssignmentRow[] | undefined { return this.visible ? this.#remote : undefined; }
   get dirty(): boolean { return this.#dataset.dirty || this.#unconfirmed !== undefined; }
   get busy(): boolean { return this.#active !== undefined; }
