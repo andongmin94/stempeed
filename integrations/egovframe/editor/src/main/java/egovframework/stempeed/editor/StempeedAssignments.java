@@ -46,15 +46,18 @@ public class StempeedAssignments {
     public record AssignmentList(List<Assignment> rows) {}
     record Actor(String assigneeId, boolean admin) {}
     record Change(long id, String taskName, Integer estimatedHours, long version) {}
+    private record Revision(String owner, long version) {}
 
     private final JdbcTemplate jdbc;
+    private final StempeedCatalogVersions versions;
     private final TransactionTemplate transactions;
     private final ObjectReader readJson;
     private final ObjectWriter writeJson;
 
     public StempeedAssignments(DataSource source, ObjectMapper mapper,
-            @Qualifier("txManager") PlatformTransactionManager transactionManager) {
+            @Qualifier("txManager") PlatformTransactionManager transactionManager, StempeedCatalogVersions versions) {
         jdbc = new JdbcTemplate(source);
+        this.versions = versions;
         transactions = new TransactionTemplate(transactionManager);
         readJson = mapper.readerFor(JsonNode.class)
                 .with(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
@@ -83,7 +86,7 @@ public class StempeedAssignments {
                 ORDER BY ASSIGNMENT_ID FETCH FIRST 1001 ROWS ONLY
                 """, (result, index) -> new Assignment(result.getLong("ASSIGNMENT_ID"),
                 result.getString("TASK_NAME"), result.getObject("ESTIMATED_HOURS", Integer.class),
-                Long.toString(result.getLong("STEMPEED_VERSION"))), actor.admin(), actor.assigneeId());
+                versions.wire(result.getLong("STEMPEED_VERSION"))), actor.admin(), actor.assigneeId());
         if (rows.size() > MAX_ROWS) throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE);
         return rows;
     }
@@ -93,21 +96,28 @@ public class StempeedAssignments {
             List<Assignment> confirmed = new ArrayList<>();
             // Apply a deterministic order for overlapping batches. Any late failure rolls back the entire batch.
             for (Change row : changes.stream().sorted(Comparator.comparingLong(Change::id)).toList()) {
+                long stored = versions.stored(row.version());
                 int written = jdbc.update("""
                         UPDATE STEMPEED_ASSIGNMENT
                         SET TASK_NAME = ?, ESTIMATED_HOURS = ?, STEMPEED_VERSION = STEMPEED_VERSION + 1
-                        WHERE ASSIGNMENT_ID = ? AND STEMPEED_VERSION = ? AND (? = TRUE OR ASSIGNEE_ID = ?)
-                        """, row.taskName(), row.estimatedHours(), row.id(), row.version(), actor.admin(), actor.assigneeId());
+                        WHERE ASSIGNMENT_ID = ? AND STEMPEED_VERSION = ? AND STEMPEED_VERSION < ?
+                          AND (? = TRUE OR ASSIGNEE_ID = ?)
+                        """, row.taskName(), row.estimatedHours(), row.id(), stored, versions.maxStored(),
+                        actor.admin(), actor.assigneeId());
                 if (written == 0) {
-                    List<String> owners = jdbc.queryForList(
-                            "SELECT ASSIGNEE_ID FROM STEMPEED_ASSIGNMENT WHERE ASSIGNMENT_ID = ?", String.class, row.id());
-                    if (owners.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-                    if (!actor.admin() && !actor.assigneeId().equals(owners.get(0))) {
+                    Revision current = jdbc.query(
+                            "SELECT ASSIGNEE_ID, STEMPEED_VERSION FROM STEMPEED_ASSIGNMENT WHERE ASSIGNMENT_ID = ?",
+                            result -> result.next() ? new Revision(result.getString(1), result.getLong(2)) : null, row.id());
+                    if (current == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+                    if (!actor.admin() && !actor.assigneeId().equals(current.owner())) {
                         throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+                    }
+                    if (stored == versions.maxStored() && stored == current.version()) {
+                        throw new ResponseStatusException(HttpStatus.CONFLICT, "Row version exhausted");
                     }
                     throw new ResponseStatusException(HttpStatus.PRECONDITION_FAILED);
                 }
-                confirmed.add(new Assignment(row.id(), row.taskName(), row.estimatedHours(), Long.toString(row.version() + 1)));
+                confirmed.add(new Assignment(row.id(), row.taskName(), row.estimatedHours(), versions.wire(stored + 1)));
             }
             return List.copyOf(confirmed);
         });

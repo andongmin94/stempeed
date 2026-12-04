@@ -42,7 +42,8 @@ class StempeedAssignmentsTest {
                 .setScriptEncoding("UTF-8").addScript("classpath:/db/shtdb.sql")
                 .addScript("classpath:/stempeed-article-editor-migration.sql")
                 .addScript("classpath:/stempeed-assignment-seed.sql").build();
-        assignments = new StempeedAssignments(database, mapper, new DataSourceTransactionManager(database));
+        assignments = new StempeedAssignments(database, mapper, new DataSourceTransactionManager(database),
+                new StempeedCatalogVersions(0));
     }
 
     @AfterEach
@@ -83,6 +84,35 @@ class StempeedAssignmentsTest {
         denied(HttpStatus.NOT_FOUND, USER, change(1, 0), change(50, 0));
         assertEquals(original, assignments.readAssignments(ADMIN));
         assertEquals("1", assignments.saveAssignments(ADMIN, List.of(change(2, 0), change(3, 0))).get(1).version());
+    }
+
+    @Test
+    void restoredAssignmentsRejectAbandonedVersionAfterCounterRepeatsAndRollBackBatch() {
+        var abandoned = new StempeedCatalogVersions(1);
+        var active = new StempeedCatalogVersions(2);
+        assignments = new StempeedAssignments(database, mapper, new DataSourceTransactionManager(database), active);
+        assertEquals(active.wire(1), assignments.saveAssignments(USER,
+                List.of(change(2, Long.parseLong(active.wire(0))))).get(0).version());
+        var current = assignments.readAssignments(USER);
+        denied(HttpStatus.PRECONDITION_FAILED, USER, change(1, Long.parseLong(active.wire(0))),
+                change(2, Long.parseLong(abandoned.wire(1))));
+        assertEquals(current, assignments.readAssignments(USER));
+    }
+
+    @Test
+    void fileCounterExhaustionRollsBackEarlierBatchWritesAndKeepsTokenInRange() {
+        var versions = new StempeedCatalogVersions(1);
+        assignments = new StempeedAssignments(database, mapper, new DataSourceTransactionManager(database), versions);
+        var jdbc = new JdbcTemplate(database);
+        StempeedCatalogVersions.constrainFileCounters(jdbc);
+        jdbc.update("UPDATE STEMPEED_ASSIGNMENT SET STEMPEED_VERSION = ? WHERE ASSIGNMENT_ID = 2",
+                versions.maxStored() - 1);
+        long beforeLast = Long.parseLong(versions.wire(versions.maxStored() - 1));
+        var finalSave = assignments.saveAssignments(USER, List.of(change(2, beforeLast))).get(0);
+        assertEquals(versions.wire(versions.maxStored()), finalSave.version());
+        var rows = assignments.readAssignments(USER);
+        denied(HttpStatus.CONFLICT, USER, change(1, Long.parseLong(versions.wire(0))), change(2, Long.parseLong(finalSave.version())));
+        assertEquals(rows, assignments.readAssignments(USER));
     }
 
     @Test

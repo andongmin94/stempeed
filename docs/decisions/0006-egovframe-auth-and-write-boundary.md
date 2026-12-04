@@ -49,7 +49,7 @@ CSRF 설계 검토: https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Re
 
 - 브라우저는 `/api/egov/auth/articles/{boardId}/{articleId}`, Java 확장은 `/stempeed/articles/{boardId}/{articleId}`에서 GET/PATCH를 제공한다. Java의 `stempeed.editor.enabled`와 개발 서버의 인증·편집 옵션을 켜야 한다. 브라우저의 세션 쿠키는 예제 서버에서 처리하고, Java에는 세션에 보관한 JWT를 전달한다.
 - Java는 인증된 사용자의 고유 ID와 최초 작성자 ID(`FRST_REGISTER_ID`)가 일치하거나 `ROLE_ADMIN` 권한이 있을 때 사용 중인 게시글의 편집용 상세 조회와 저장을 허용한다. 미인증은 401, 권한 부족은 403, 없는 게시글은 404다.
-- GET과 성공한 PATCH는 `{boardId, articleId, title, body, version}`과 강한 ETag를 반환한다. `version`은 0부터 시작하는 10진 문자열이다. PATCH에는 JSON `{title, body}`와 큰따옴표로 감싼 버전의 `If-Match`가 필요하다. 제목은 100, 본문은 4,000 UTF-16 코드 단위까지이며 각각 공백 이외의 문자를 포함해야 한다. 버전 조건 누락은 428, 버전 불일치는 412다.
+- GET과 성공한 PATCH는 `{boardId, articleId, title, body, version}`과 강한 ETag를 반환한다. `version`은 음이 아닌 10진 문자열이다. PATCH에는 JSON `{title, body}`와 큰따옴표로 감싼 버전의 `If-Match`가 필요하다. 제목은 100, 본문은 4,000 UTF-16 코드 단위까지이며 각각 공백 이외의 문자를 포함해야 한다. 버전 조건 누락은 428, 버전 불일치는 412다.
 - 단일 SQL UPDATE가 사용 여부·권한·버전을 함께 검사하고 제목과 본문만 갱신한다. HSQL 트리거는 제목 또는 본문 UPDATE에 맞춰 `STEMPEED_VERSION`을 증가시킨다. 기존 PUT의 변경도 다음 PATCH에서 감지되지만, 기존 PUT 자체에는 버전 조건이 없어 뒤늦게 도착하면 최신 값을 덮어쓸 수 있다.
 - 화면은 제출한 제목·본문과 새 버전이 확인된 응답을 기준으로 반영하고 저장 중 추가된 입력은 유지한다. 412 또는 전달 결과가 불확실한 경우 재전송을 보류한다. GET으로 서버 값을 비교하고 기준이 달라졌으면 사용자가 초안을 검토한다. [실행 안내](../../integrations/egovframe/README.md#선택적-게시글-편집-실행)
 - 본문 입력란은 브라우저의 LF 줄바꿈으로 표시한다. 조합을 취소하거나 입력을 되돌려 표시값이 서버 기준과 같아지면 Dataset은 서버가 보낸 원래 줄바꿈을 유지한다. 제목만 수정해 저장할 때도 본문의 원본 줄바꿈이 보존된다.
@@ -61,6 +61,10 @@ CSRF 설계 검토: https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Re
 PATCH는 `{changes:[...]}`로 변경한 행과 각 행의 서버 기준 버전을 보낸다. ID는 고유한 양의 안전 정수, 버전은 10진 문자열, 업무명은 공백 외 문자를 포함해 80자 이내, 예상 시간은 0~999의 정수 또는 null이다. 한 번에 최대 1,000행을 지원한다. 서버는 같은 트랜잭션 안에서 권한과 버전을 확인해 갱신한다. 없는 행, 권한 부족 또는 버전 불일치가 한 건이라도 있으면 앞에서 적용한 행까지 롤백한다. 성공 응답에는 실제 갱신된 행과 새 버전이 담긴다.
 
 화면은 응답에 포함된 모든 행을 제출 시점 값과 대조하고 저장 중 추가한 입력을 초안으로 유지한다. 실패·충돌·결과 불명 이후에는 재조회해 서버 값과 비교한다. 권한을 잃은 행을 임의로 재저장하지 않는다.
+
+### 파일 DB를 복원했을 때의 버전
+
+기본 메모리 DB의 시작 버전은 `0`이다. 파일 HSQL에서는 카탈로그 세대별로 별도의 10진수 구간을 사용한다. 게시글과 배정표 모두 GET이 반환한 버전을 그대로 저장 조건으로 보내며, 한 번 저장하면 1 증가한다. 같은 파일의 정상 재기동에는 기존 세대를 사용하고 백업을 복원할 때는 새 세대를 부여한다. 복원 전 버전으로 보낸 저장 요청은 복원 후 정상 편집을 거쳐도 412로 거절된다. [파일 DB 운영 절차](../../integrations/egovframe/RECOVERY.md)
 
 ## Nexacro Desktop WRE 24.0.0.600과 공유하는 개발 세션
 

@@ -28,6 +28,7 @@ execFileSync('tar', ['-xf', archive, '-C', destination]);
 rmSync(archive);
 
 const extensionFiles = [
+  'src/main/java/egovframework/stempeed/editor/StempeedCatalogVersions.java',
   'src/main/java/egovframework/stempeed/editor/StempeedArticleEditor.java',
   'src/main/java/egovframework/stempeed/editor/StempeedArticleStore.java',
   'src/main/java/egovframework/stempeed/editor/StempeedAssignments.java',

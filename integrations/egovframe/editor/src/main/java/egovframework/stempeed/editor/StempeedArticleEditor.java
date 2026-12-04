@@ -44,8 +44,8 @@ public class StempeedArticleEditor {
     private final ObjectReader readJson;
     private final ObjectWriter writeJson;
 
-    public StempeedArticleEditor(DataSource dataSource, ObjectMapper mapper) {
-        store = new StempeedArticleStore(new JdbcTemplate(dataSource));
+    public StempeedArticleEditor(DataSource dataSource, ObjectMapper mapper, StempeedCatalogVersions versions) {
+        store = new StempeedArticleStore(new JdbcTemplate(dataSource), versions);
         readJson = mapper.readerFor(JsonNode.class)
                 .with(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
                 .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);

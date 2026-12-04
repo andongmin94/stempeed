@@ -16,6 +16,7 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -33,6 +34,7 @@ class StempeedArticleEditorTest {
     private static final StempeedArticleStore.Actor OWNER = new StempeedArticleStore.Actor("USRCNFRM_00000000001", false);
     private static final StempeedArticleStore.Actor ADMIN = new StempeedArticleStore.Actor("USRCNFRM_00000000000", true);
     private static final StempeedArticleStore.Actor STRANGER = new StempeedArticleStore.Actor("USRCNFRM_UNKNOWN", false);
+    private static final StempeedCatalogVersions MEMORY = new StempeedCatalogVersions(0);
 
     private EmbeddedDatabase database;
     private JdbcTemplate jdbc;
@@ -44,7 +46,7 @@ class StempeedArticleEditorTest {
                 .setScriptEncoding("UTF-8").addScript("classpath:/db/shtdb.sql")
                 .addScript("classpath:/stempeed-article-editor-migration.sql").build();
         jdbc = new JdbcTemplate(database);
-        store = new StempeedArticleStore(jdbc);
+        store = new StempeedArticleStore(jdbc, MEMORY);
         jdbc.update("""
                 INSERT INTO LETTNBBS (NTT_ID, BBS_ID, NTT_SJ, NTT_CN, USE_AT, NTCE_BGNDE, NTCE_ENDDE, NTCR_ID,
                   NTCR_NM, PASSWORD, ATCH_FILE_ID, FRST_REGIST_PNTTM, FRST_REGISTER_ID, LAST_UPDUSR_ID, RDCNT)
@@ -67,7 +69,7 @@ class StempeedArticleEditorTest {
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
                 principal, null, List.of(new SimpleGrantedAuthority("ROLE_USER"))));
         var mapper = new ObjectMapper();
-        var editor = new StempeedArticleEditor(database, mapper);
+        var editor = new StempeedArticleEditor(database, mapper, MEMORY);
         String title = "  한글 \"<제목>\" 🧾  ";
         String body = " 줄바꿈\n<&> 및 따옴표 ' 유지 ";
         var request = new MockHttpServletRequest();
@@ -129,6 +131,40 @@ class StempeedArticleEditorTest {
     }
 
     @Test
+    void restoredArticleRejectsOldVersionsEvenWhenTheStoredCounterRepeats() {
+        var abandoned = new StempeedCatalogVersions(1);
+        var active = new StempeedCatalogVersions(2);
+        var restored = new StempeedArticleStore(jdbc, active);
+        var saved = restored.patch(KEY, OWNER, Long.parseLong(active.wire(0)), "Restored title", "Restored body");
+        assertEquals(active.wire(1), saved.version());
+        for (String oldVersion : List.of(MEMORY.wire(1), abandoned.wire(1))) {
+            assertEquals(HttpStatus.PRECONDITION_FAILED, assertThrows(ResponseStatusException.class, () ->
+                    restored.patch(KEY, OWNER, Long.parseLong(oldVersion), "Abandoned title", "Abandoned body")).getStatusCode());
+        }
+        assertEquals(saved, restored.read(KEY, OWNER));
+    }
+
+    @Test
+    void fileCounterExhaustionRejectsBothEditorAndLegacyTriggerWrites() {
+        var versions = new StempeedCatalogVersions(1);
+        StempeedCatalogVersions.constrainFileCounters(jdbc);
+        StempeedCatalogVersions.constrainFileCounters(jdbc);
+        var editor = new StempeedArticleStore(jdbc, versions);
+        jdbc.update("UPDATE LETTNBBS SET STEMPEED_VERSION = ? WHERE BBS_ID = ? AND NTT_ID = ?",
+                versions.maxStored() - 1, KEY.boardId(), KEY.articleId());
+        jdbc.update("UPDATE LETTNBBS SET NTT_SJ = 'Allowed legacy change' WHERE BBS_ID = ? AND NTT_ID = ?",
+                KEY.boardId(), KEY.articleId());
+        var last = editor.read(KEY, OWNER);
+        assertEquals(versions.wire(versions.maxStored()), last.version());
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ResponseStatusException.class, () ->
+                editor.patch(KEY, OWNER, Long.parseLong(last.version()), "Rejected title", "Rejected body")).getStatusCode());
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                "UPDATE LETTNBBS SET NTT_SJ = 'Rejected legacy change' WHERE BBS_ID = ? AND NTT_ID = ?",
+                KEY.boardId(), KEY.articleId()));
+        assertEquals(last, editor.read(KEY, OWNER));
+    }
+
+    @Test
     void existingMissingOrLongContentCanBeCorrected() {
         String legacyTitle = "x".repeat(2000);
         jdbc.update("UPDATE LETTNBBS SET NTT_SJ = ?, NTT_CN = NULL WHERE BBS_ID = ? AND NTT_ID = ?",
@@ -140,7 +176,7 @@ class StempeedArticleEditorTest {
 
     @Test
     void requestRequiresAuthenticationSingleValidPreconditionAndBoundedExactJson() {
-        var editor = new StempeedArticleEditor(database, new ObjectMapper());
+        var editor = new StempeedArticleEditor(database, new ObjectMapper(), MEMORY);
         assertEquals(HttpStatus.UNAUTHORIZED, assertThrows(ResponseStatusException.class,
                 () -> editor.get(KEY.boardId(), Long.toString(KEY.articleId()))).getStatusCode());
         LoginVO principal = new LoginVO();
