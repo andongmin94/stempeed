@@ -21,6 +21,15 @@ Nexacro 24 Desktop WRE용 합성 폼 안에서 공개 목록을 열어 검색·�
 
 ## 검증
 
+### 2026-12-04 코드 검수 후 회귀 검사
+
+- Windows에서 `CHROME_BIN`을 설치된 Chrome 158로 설정하고 `STEMPEED_BROWSER_CHECK=1 npm run check`를 실행해 252/252개가 통과했다. `node scripts/smoke-browser.mjs`는 Chrome for Testing 159에서 Workbench 31/31개와 XFDL 첫 저장의 자동 갱신을 확인했다.
+- Java 17/HSQL 합성 게시글 12건·배정 243행에서 `STEMPEED_EGOV_EDITOR=1 STEMPEED_EGOV_DATASET=seeded STEMPEED_BROWSER_CHECK=1 node scripts/smoke-egovframe.mjs`가 통과했다. Windows Chrome for Testing 159에서 인증 16개, 게시글 53개, HTML 호스트 공유 세션 9개, 배정표 39개, DB 그리드 12개, 가상 그리드 28개, XLSX 73개를 확인했다. 한글 초안은 브라우저 조합 이벤트로 검사했다.
+- 같은 Java 서버를 가리키도록 `STEMPEED_PILOT_TEST_JAVA`를 설정한 뒤 `STEMPEED_BROWSER_CHECK=1 node --test tests/adoption.test.mjs` 4/4개가 통과했다. 취소된 SSO에는 현재 계정과 취소 결과가 표시됐고, 두 번째 도구 승인을 거절한 뒤에도 첫 승인은 한 번 사용할 수 있었다.
+- Windows에서 SDK 24.0.0.600으로 새로 생성한 Nexacro WRE를 Chrome 158과 Java/HSQL에 연결했다. 합성 계정으로 호스트에서 로그인한 뒤 폼 안에서 세션을 재확인해 조합 중 초안을 복구했다. 추가 로그인 없이 PATCH 200과 GET의 본문·버전 증가를 확인했다. 닫기 취소는 초안을 유지했고, 닫기 확정 뒤 원래 메모의 선택 범위 `[7,12]`에 다시 클릭하지 않고 키를 입력해 선택한 글자를 교체했다.
+- WSL Ubuntu 26.04에서 Node 24.21.0으로 `bash tests/offline-deploy.sh`가 통과했다. 동일 소스의 두 합성 키트 설치, 같은 키트의 재설치, 두 릴리스 간 왕복 활성화를 확인했다.
+- 파일 HSQL 빌드에서 `mvn -o -B -ntp -Dtest=StempeedArticleEditorTest,StempeedAssignmentsTest,StempeedFileHsqlConfigTest package` 18/18개가 통과했다. 실제 백업에서 복원한 뒤 게시글과 배정표를 한 번씩 저장해 행 카운터를 이전 사본과 같은 2로 만들었다. 이전 세대의 저장은 양쪽 모두 HTTP 412였고 새 제목·본문·업무명·시간이 유지됐다. [세대 등록과 복원 절차](../integrations/egovframe/RECOVERY.md)
+
 ### 6~10번 연동과 도입 시험
 
 - Windows에서 `npm run check` 250/250개, `node scripts/smoke-browser.mjs` 31/31개 통과. Windows Chrome 158.0.8127.91에서 게시글 47개, 테마·배정표 39개, 5,000행 가상화 26개를 확인했다. 390px 화면에서 테마를 키보드로 바꾸면 포커스가 유지되고 행 높이가 52px와 34px로 바뀐다. [KRDS 가이드 적용 기록](../integrations/egovframe/THEMES.md)
