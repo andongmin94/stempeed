@@ -158,6 +158,7 @@ test('opt-in MCP stdio requires separate user approval and returns only the auth
   await user.call('sso/finish', await user.start());
   const rows = (await user.call('assignments')).data.rows;
   assert.equal((await user.call('assistant/approve', { code })).data.approved, true);
+  assert.equal(await request(), code, 'repeating a pending request keeps its approved pairing code');
   const otherCode = code === 'aaaaaaaaaaaaaaaa' ? 'bbbbbbbbbbbbbbbb' : 'aaaaaaaaaaaaaaaa';
   assert.equal((await user.call('assistant/approve', { code: otherCode })).response.status, 409);
   assert.deepEqual(JSON.parse((await tool('read_approved_summary')).content[0].text), {
@@ -165,6 +166,7 @@ test('opt-in MCP stdio requires separate user approval and returns only the auth
   });
   assert.equal((await tool('read_approved_summary')).isError, true);
   const next = await request();
+  assert.notEqual(next, code, 'a completed read starts a new request');
   assert.equal((await user.call('assistant/approve', { code: next })).response.status, 200);
   await user.call('logout', {});
   assert.equal((await tool('read_approved_summary')).isError, true);

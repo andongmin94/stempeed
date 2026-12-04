@@ -32,7 +32,7 @@ async function handle(message) {
     (!params.arguments || typeof params.arguments !== 'object' || Array.isArray(params.arguments) || Object.keys(params.arguments).length))) {
     return error(-32602, 'Unknown tool or invalid arguments');
   } else if (params.name === 'request_assignment_summary') {
-    secret = randomBytes(32).toString('hex');
+    secret ??= randomBytes(32).toString('hex');
     result = content(`사용자에게 ${origin}/assistant/ 에서 코드 ${pairingCode(secret)} 로 1회 조회를 승인하도록 안내하세요.`);
   } else if (!secret) result = content('먼저 승인을 요청하세요.', true);
   else {
