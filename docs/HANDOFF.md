@@ -13,7 +13,7 @@ AGENTS → CONSTITUTION → PRODUCT → ROADMAP → ARCHITECTURE/API → PROGRES
 
 기관 시험 담당자는 발급자·클라이언트·콜백 등록·eGovFrame 계정 매핑을 준비하고 실제 업무 폼의 조회·저장·로그아웃을 검증한다. Linux 설치에는 승인된 매니페스트 해시를, 애플리케이션 복귀에는 직전 릴리스 ID를 사용한다. 파일 HSQL을 복원할 때는 새 카탈로그 세대를 지정한 뒤 저장을 재개한다. [SSO·MCP](../integrations/sso/README.md) · [오프라인 설치](../tools/offline/README.md) · [DB 백업·복원](../integrations/egovframe/RECOVERY.md)
 
-12월 4일 검수에서 재현한 입력 유실·SSO·도구 승인·설치·미리보기 결함의 명령과 결과는 [검증 기록](PROGRESS.md#검증)에 있다. 다음 실기 항목은 Windows 두벌식 입력기로 게시글 본문을 조합하는 동안 세션을 재확인하고, 같은 계정으로 돌아왔을 때 해당 글자와 커서 위치를 확인하는 것이다.
+12월 4일 전체 재검수에서 게시글·배정표의 동시 편집, 다른 탭의 로그아웃, 제목 검색, Excel 시간 서식, Dataset, XFDL, MCP, 파일 DB 초기화와 Linux 실행 권한을 수정했다. 큰따옴표와 리터럴 HTML 엔티티를 구분해 검색하려면 읽기 전용 구성에서도 준비된 Java JAR를 사용한다. 다음 실기 항목은 Windows 두벌식 키보드로 버전 조회와 세션 재확인 중 글자를 조합하고 복귀 후 글자·커서를 확인하는 것이다. [검증 기록](PROGRESS.md#검증)
 
 ## 브랜치 통합
 2026-12-03에 Dataset 스키마와 PR #9의 공개 조회·인증을 기준으로 작업 브랜치 5개의 이력을 통합했다.

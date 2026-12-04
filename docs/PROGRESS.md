@@ -5,7 +5,7 @@
 
 ## 실제 구현
 Scope, 스칼라 Dataset 원본/변경 추적·로컬 accept/reject, 선택적 스키마/입력 검증,
-Workbench 초안·오류·ARIA·키보드·조합 보류를 유지한다. core/data의 추가 변경은 없다.
+Workbench가 초안·오류·ARIA·키보드 입력과 조합 상태를 관리한다. Dataset은 같은 출처 iframe의 일반 행을 받아들이고 스키마의 실행 시점 null 허용 여부를 타입에 반영한다.
 고정 eGovFrame `/board`의 읽기 전용 목록/검색/페이지를 Dataset에 연결한다.
 요청 취소·타임아웃·역순 응답·HTTP/업무 오류·로컬 revision 변경에서 기존 결과를 보호한다.
 
@@ -20,6 +20,15 @@ Nexacro 24 Desktop WRE용 합성 폼 안에서 공개 목록을 열어 검색·�
 업무 메뉴에서 두 화면을 탭으로 열고, 돌아올 때 검색어·초안·편집 위치를 유지한다. 배정표는 업무명과 선택 입력인 예상 시간을 검증하며 키보드 셀 편집, 사각 범위 복사·붙여넣기, 가상 스크롤을 제공한다. 서버는 변경 배치 전체의 권한·행 버전을 확인한 뒤 한 트랜잭션으로 저장한다.
 
 ## 검증
+
+### 2026-12-04 전체 재검수 수정
+
+- Windows Node 26.13.0에서 `STEMPEED_BROWSER_CHECK=1 npm run check` 258/258개, JDK 17에서 `mvn -o -B -ntp -Dtest=StempeedArticleEditorTest,StempeedAssignmentsTest,StempeedFileHsqlConfigTest package` 19/19개 통과.
+- 새 합성 HSQL에서 `STEMPEED_EGOV_EDITOR=1 STEMPEED_EGOV_DATASET=seeded STEMPEED_BROWSER_CHECK=1 node scripts/smoke-egovframe.mjs` 통과. Windows Chrome 159에서 인증 16개, 게시글 55개, HTML 호스트 공유 세션 10개, 배정표 39개, DB 그리드 12개, 가상 그리드 30개, XLSX 77개를 확인했다. 한글 조합 중 받은 다른 편집자의 본문은 비교 전까지 덮어쓸 수 없었다. 배정 저장 중 다시 입력한 원래 값도 412 뒤 비교하고 저장할 수 있었다. XLSX의 기간 서식은 해당 셀에서 거절하고 서식만 있는 빈 행은 업무 건수에서 제외했다.
+- 인증과 편집을 끈 준비된 Java 서버에서 큰따옴표와 리터럴 `&quot;`가 든 제목 두 개를 각각 목록에서 복사해 검색했다. 두 검색이 각자 한 건을 반환했다. 따옴표가 든 제목의 그리드 복사도 TSV 인용 규칙에 맞았다. [공개 조회 구성](../integrations/egovframe/README.md)
+- Windows Chrome 158과 실제 Nexacro WRE 24.0.0.600에서 다른 탭이 로그아웃하고 익명 세션을 만든 뒤 폼 안에서 저장했다. 서버는 403을 반환했고 호스트와 편집기가 잠겼다. 같은 계정으로 돌아오면 제목·본문 초안이 복원됐고 버전 확인 뒤 저장 버튼이 열렸다. 닫기 확정 시 메모의 포커스와 선택 범위 `[7,12]`가 돌아왔다. 별도 탭에서 원래 본문과 버전 0을 재확인했다. 한글 조합은 브라우저 이벤트와 Chromium 입력 경로까지 검사했다. 물리 두벌식 입력기는 후속 실기 대상이다.
+- `node scripts/smoke-browser.mjs`에서 Workbench 32/32개와 XFDL 미리보기의 최초 저장·연결 복구 후 갱신을 확인했다. 실제 같은 출처 iframe의 행과 패치도 Dataset에서 적용됐다. 390px 화면에서 페이지 폭은 유지됐고 표 영역만 스크롤됐다. Nexacro 24.0.0.600 합성 WRE와 변환 화면에서 Static의 줄바꿈·연속 공백과 텍스트 없는 버튼을 비교했다.
+- WSL Node 24에서 `bash tests/offline-deploy.sh`가 통과했다. 별도 서비스 계정이 새 경로에서 검증한 릴리스를 읽고 실행했으며 파일 쓰기는 거절됐다. 파일 HSQL 신규 기동 때 세대 번호를 생략하면 파일을 만들기 전에 종료했다. 서로 다른 두 포트의 로그인과 로그아웃 독립성, 같은 MCP 클라이언트가 승인 요청을 반복한 뒤 1회 조회하는 경로도 확인했다.
 
 ### 2026-12-04 코드 검수 후 회귀 검사
 
