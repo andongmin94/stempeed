@@ -18,7 +18,7 @@ export function assignmentAssistant(auditFile) {
       if (!session.token || !session.userId) return 401;
       if (typeof code !== 'string' || !/^[a-f0-9]{16}$/.test(code)) return 400;
       for (const other of sessions.values()) {
-        if (other.grant?.code !== code) continue;
+        if (!other.grant || (other !== session && other.grant.code !== code)) continue;
         if (other.grant.until > Date.now()) return 409;
         audit('expired', other.grant);
         other.grant = undefined;

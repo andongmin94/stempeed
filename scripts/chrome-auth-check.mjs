@@ -10,7 +10,7 @@ export async function chromeAuthCheck(url) {
 }
 
 // Only callers that start their own loopback example server supply these test expressions.
-export async function chromeChecks(url, pathname, expressions) {
+export async function chromeChecks(url, pathname, expressions, { userGesture = false } = {}) {
   const target = new URL(url);
   if (target.protocol !== 'http:' || target.hostname !== '127.0.0.1' || !target.port || target.username || target.password ||
       !['/', '/board-list', '/tests/auth-live.html', '/nexacro/index.html', '/preview/'].includes(pathname) || target.pathname !== pathname || target.search || target.hash) {
@@ -28,8 +28,8 @@ export async function chromeChecks(url, pathname, expressions) {
   browser.once('error', () => { launchFailed = true; });
   const exited = new Promise(resolve => browser.once('close', resolve));
   function failPending() {
-    for (const item of pending.values()) item.reject(new Error('Browser connection closed'));
-    for (const item of events.values()) item.reject(new Error('Browser connection closed'));
+    for (const item of pending.values()) item.reject(new Error('Browser connection closed during ' + item.method));
+    for (const [event, item] of events) item.reject(new Error('Browser connection closed before ' + event));
     pending.clear(); events.clear();
   }
   function command(method, params = {}) {
@@ -91,7 +91,7 @@ export async function chromeChecks(url, pathname, expressions) {
       // Navigating a headless Linux tab can leave the document visible without keyboard focus.
       await command('Page.bringToFront');
       const evaluated = await command('Runtime.evaluate', {
-        expression, awaitPromise: true, returnByValue: true, allowUnsafeEvalBlockedByCSP: false,
+        expression, awaitPromise: true, returnByValue: true, allowUnsafeEvalBlockedByCSP: false, userGesture,
       });
       if (evaluated.exceptionDetails) throw new Error('Browser test promise failed');
       const value = evaluated.result?.value;
@@ -103,7 +103,9 @@ export async function chromeChecks(url, pathname, expressions) {
       if (!pass) break;
     }
     const version = await command('Browser.getVersion');
-    await command('Browser.close');
+    // Chrome can close its socket before acknowledging Browser.close. Its exit status is authoritative.
+    socket.send(JSON.stringify({ id: ++serial, method: 'Browser.close' }));
+    if (await exited !== 0) throw new Error('Browser exited abnormally after the checks');
     closingNormally = true;
     // Return only test-owned labels/counts, never DOM, credentials or identity data.
     return { pass, checks, stage, version: version.product };

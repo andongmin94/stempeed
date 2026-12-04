@@ -12,6 +12,9 @@ async function api(endpoint, body, csrf) {
     headers: { 'X-Stempeed-Request': '1', ...(csrf && { 'X-Stempeed-CSRF': csrf }), 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
+  if (endpoint === 'assistant/approve' && response.status === 409 && (await response.json()).approved === false) {
+    throw new Error('대기 중인 승인이 있습니다. 기존 조회를 마치거나 승인이 만료된 뒤 다시 시도하세요.');
+  }
   if (!response.ok) throw new Error('인증 또는 승인을 확인할 수 없습니다. 업무 화면에서 로그인 상태를 확인하세요.');
   return response.json();
 }
@@ -46,14 +49,21 @@ async function initialize() {
     });
     return;
   }
-  if (returning && !session.authenticated) {
-    for (const field of ['code', 'state', 'iss']) {
-      if (params.getAll(field).length !== 1) throw new Error('인증이 취소됐거나 응답이 올바르지 않습니다. 다시 로그인하세요.');
+  if (returning) {
+    const fields = ['code', 'state', 'iss'];
+    const account = session.authenticated ? ' 현재 로그인 계정은 ' + session.user.id + '입니다.' : '';
+    if (params.has('error') || fields.some(key => params.getAll(key).length !== 1 || !params.get(key))) {
+      message.textContent = '기관 인증이 취소됐거나 응답이 올바르지 않습니다.' + account;
+      return;
     }
-    await api('sso/finish', Object.fromEntries(['code', 'state', 'iss'].map(key => [key, params.get(key)])), session.csrf);
+    if (session.authenticated) {
+      message.textContent = '이미 로그인된 세션이 있어 이번 기관 인증을 적용하지 않았습니다.' + account;
+      return;
+    }
+    session = await api('sso/finish', Object.fromEntries(fields.map(key => [key, params.get(key)])), session.csrf);
   }
-  if (session.authenticated || returning) {
-    message.textContent = '로그인했습니다. 넥사크로로 돌아가면 세션 확인을 누르세요.';
+  if (session.authenticated) {
+    message.textContent = session.user.id + ' 계정으로 로그인했습니다. 넥사크로로 돌아가면 세션 확인을 누르세요.';
     return;
   }
   button.disabled = false;

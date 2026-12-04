@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { createEgovDevServer, backendOrigin } from '../scripts/serve-egovframe.mjs';
+import { chromeChecks } from '../scripts/chrome-auth-check.mjs';
 import { testIssuer } from './fixtures/oauth-issuer.mjs';
 import { ssoGateway } from '../integrations/sso/authorization-code.mjs';
 import { assignmentAssistant, pairingCode } from '../integrations/assistant/approval.mjs';
@@ -87,6 +88,48 @@ test('SSO binds authorization to the initiating session, PKCE, issuer and one-ti
   assert.equal((await fetch(origin + '/sso/return', { headers: { 'Sec-Fetch-Site': 'cross-site' } })).status, 200);
 });
 
+test('SSO callback reports cancellation in a signed-in tab and approval UI reports a pending grant', {
+  skip: process.env.STEMPEED_BROWSER_CHECK !== '1',
+}, async t => {
+  const { origin } = await pilot(t);
+  async function exercise() {
+    const popup = window.open('/sso/', '_blank');
+    if (!popup) return { pass: false, checks: 0, stage: 'popup_blocked' };
+    async function waitFor(condition) {
+      for (let attempt = 0; attempt < 160; attempt++) {
+        // The issuer and the application occupy different origins during navigation.
+        try { if (condition()) return; }
+        catch (error) { if (error.name !== 'SecurityError') throw error; }
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+      throw new Error('SSO page did not reach the expected state');
+    }
+    const message = () => popup.document.querySelector('#message')?.textContent ?? '';
+    try {
+      await waitFor(() => popup.document.querySelector('#sso-start:enabled'));
+      popup.document.querySelector('#sso-start').click();
+      await waitFor(() => message().includes('user 계정으로 로그인했습니다.'));
+      popup.location.href = '/sso/return?error=access_denied';
+      await waitFor(() => message().includes('취소') && message().includes('현재 로그인 계정은 user'));
+      popup.location.href = '/sso/return?code=unused&state=unused&iss=unused';
+      await waitFor(() => message().includes('이번 기관 인증을 적용하지 않았습니다.') && message().includes('user'));
+      popup.location.href = '/assistant/';
+      await waitFor(() => popup.document.querySelector('#approve button:enabled'));
+      const form = popup.document.querySelector('#approve');
+      const code = popup.document.querySelector('#code');
+      code.value = 'aaaaaaaaaaaaaaaa';
+      form.requestSubmit();
+      await waitFor(() => message().includes('1회 조회를 승인했습니다.'));
+      code.value = 'bbbbbbbbbbbbbbbb';
+      form.requestSubmit();
+      await waitFor(() => message().includes('대기 중인 승인이 있습니다.'));
+      return { pass: true, checks: 5, stage: 'sso_callback' };
+    } finally { popup.close(); }
+  }
+  const result = await chromeChecks(origin + '/board-list', '/board-list', ['(' + exercise + ')()'], { userGesture: true });
+  assert.ok(result.pass, result.stage);
+});
+
 test('opt-in MCP stdio requires separate user approval and returns only the authorized aggregate, once', async t => {
   const { browser, origin, audit } = await pilot(t);
   const user = await browser();
@@ -115,12 +158,14 @@ test('opt-in MCP stdio requires separate user approval and returns only the auth
   await user.call('sso/finish', await user.start());
   const rows = (await user.call('assignments')).data.rows;
   assert.equal((await user.call('assistant/approve', { code })).data.approved, true);
+  const otherCode = code === 'aaaaaaaaaaaaaaaa' ? 'bbbbbbbbbbbbbbbb' : 'aaaaaaaaaaaaaaaa';
+  assert.equal((await user.call('assistant/approve', { code: otherCode })).response.status, 409);
   assert.deepEqual(JSON.parse((await tool('read_approved_summary')).content[0].text), {
     assignments: 2, estimatedHours: rows.reduce((sum, row) => sum + (row.estimatedHours ?? 0), 0),
   });
   assert.equal((await tool('read_approved_summary')).isError, true);
   const next = await request();
-  await user.call('assistant/approve', { code: next });
+  assert.equal((await user.call('assistant/approve', { code: next })).response.status, 200);
   await user.call('logout', {});
   assert.equal((await tool('read_approved_summary')).isError, true);
   const events = (await readFile(audit, 'utf8')).trim().split('\n').map(line => JSON.parse(line));
