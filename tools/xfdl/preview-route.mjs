@@ -16,7 +16,12 @@ export function screenPreview(filename) {
     const html = url.pathname === '/preview/';
     try {
       const body = await readFile(html ? file : new URL('./screen.js', import.meta.url));
-      if (html) response.setHeader('ETag', '"' + createHash('sha256').update(body).digest('hex') + '"');
+      if (html) {
+        const revision = createHash('sha256').update(body).digest('hex');
+        response.setHeader('ETag', '"' + revision + '"');
+        // Navigation timing exposes the revision of the document the browser actually rendered.
+        response.setHeader('Server-Timing', 'screen;desc="' + revision + '"');
+      }
       response.writeHead(200, { 'Content-Type': html ? 'text/html; charset=utf-8' : 'text/javascript; charset=utf-8' });
       response.end(request.method === 'HEAD' ? undefined : body);
     } catch (error) {

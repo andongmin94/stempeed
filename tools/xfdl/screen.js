@@ -22,7 +22,9 @@ if (form) {
   window.addEventListener('pagehide', () => client.dispose(), { once: true });
 }
 
-let revision;
+const navigation = performance.getEntriesByType('navigation')[0];
+const loadedRevision = navigation?.serverTiming?.find(metric => metric.name === 'screen')?.description;
+let revision = loadedRevision && '"' + loadedRevision + '"';
 let timer;
 async function checkFile() {
   try {

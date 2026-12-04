@@ -81,6 +81,7 @@ test('the preview serves only its selected HTML and fixed module, and detects sa
   const get = await fetch(url + '/preview/');
   assert.equal(await get.text(), '<title>초안</title>');
   assert.ok(get.headers.get('etag'));
+  assert.equal(get.headers.get('server-timing'), 'screen;desc=' + get.headers.get('etag'));
   assert.match(get.headers.get('content-security-policy'), /frame-ancestors 'none'/);
   const first = await fetch(url + '/preview/', { method: 'HEAD' });
   assert.equal(first.headers.get('etag'), get.headers.get('etag'));
